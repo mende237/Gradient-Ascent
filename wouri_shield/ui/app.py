@@ -173,6 +173,7 @@ class WouriShieldApp:
         self.show_ml_heatmap = True
         self.show_ai_paths = True
         self.show_elevation = False
+        self.show_water_pct = False
         self.hover_tile: Optional[Coord] = None
 
         # Auto-Flood real-time pressure timer (pausable via [P] or Pause button)
@@ -889,10 +890,11 @@ class WouriShieldApp:
                 tile = grid.tiles[y][x]
                 self.screen.blit(terrain_svg.get(tile.terrain, terrain_svg["urban"]), (gx0 + x * TILE, gy0 + y * TILE))
 
-        # Pass 2: Continuous 60-FPS Animated Water, Shoreline Foam, Waves, Glints & Drain Swirls
-        self.water_fx.draw_water_layer(self.screen, gx0, gy0, grid)
+        # Pass 2: 4-Tier Depth-Colored Animated Water, Puddles, Foam, Deep Currents & Drain Swirls
+        highlight_nav = self.selected_boat_id is not None or self.active_tool == "override"
+        self.water_fx.draw_water_layer(self.screen, gx0, gy0, grid, highlight_navigable=highlight_nav)
 
-        # Pass 3: ML Risk Heatmap, Subtle Gridlines, Buildings, Drains, Dikes & Residents
+        # Pass 3A: ML Risk Heatmap, Subtle Gridlines, Buildings, Drains & Dikes
         for y in range(grid.height):
             for x in range(grid.width):
                 tile = grid.tiles[y][x]
@@ -903,11 +905,11 @@ class WouriShieldApp:
                     if rv >= 0.65:
                         hm = pygame.Surface((TILE, TILE), pygame.SRCALPHA)
                         high_r = rv >= 0.85
-                        fill_c = (239, 68, 68, 66) if high_r else (245, 158, 11, 48)
-                        line_c = (248, 113, 113, 175) if high_r else (251, 191, 36, 150)
+                        fill_c = (239, 68, 68, 56) if high_r else (245, 158, 11, 42)
+                        line_c = (248, 113, 113, 165) if high_r else (251, 191, 36, 140)
                         hm.fill(fill_c)
                         for off in range(-TILE, TILE, 14):
-                            pygame.draw.line(hm, (*line_c[:3], 55), (off, TILE), (off + TILE, 0), 2)
+                            pygame.draw.line(hm, (*line_c[:3], 48), (off, TILE), (off + TILE, 0), 2)
                         pygame.draw.rect(hm, line_c, (1, 1, TILE - 2, TILE - 2), width=2)
                         self.screen.blit(hm, (tx, ty))
 
@@ -926,27 +928,33 @@ class WouriShieldApp:
                     self.screen.blit(sp_dike, (tx + 4, ty + 4))
                     self.screen.blit(self.fonts["tiny"].render(f"{tile.dike_turns}t", True, (254, 243, 199)), (tx + 4, ty + 2))
 
+        # Pass 3B: Rising Floodwater Submersion Overlay ON Buildings + Vertical Micro Water-Level Gauges!
+        self.water_fx.draw_building_submersion(self.screen, gx0, gy0, grid)
+
+        # Pass 3C: Crisp Residents, Lethal Warnings, Casualties & Optional Depth%/Elevation Numbers ON TOP
+        for y in range(grid.height):
+            for x in range(grid.width):
+                tile = grid.tiles[y][x]
+                tx, ty = gx0 + x * TILE, gy0 + y * TILE
+
                 if tile.residents > 0:
-                    # Pulsing lethal-threshold danger warning when water approaches 85%
                     crit = float(grid.physics["critical_water_level"])
                     danger = float(grid.physics.get("danger_water_level", 0.60))
                     if tile.water >= danger:
                         pulse_r = int(170 + 85 * math.sin(time.time() * 8.0))
                         pygame.draw.rect(self.screen, (pulse_r, 38, 38), (tx + 1, ty + 1, TILE - 2, TILE - 2), width=3)
-                        # Compact lethal water progress bar at top of occupied tile
                         ratio = min(1.0, tile.water / max(0.1, crit))
-                        pygame.draw.rect(self.screen, (20, 10, 14), (tx + 4, ty + 3, TILE - 8, 5), border_radius=2)
+                        pygame.draw.rect(self.screen, (20, 10, 14), (tx + 4, ty + 3, TILE - 13, 5), border_radius=2)
                         bar_c = (239, 68, 68) if ratio >= 0.82 else (245, 158, 11)
-                        pygame.draw.rect(self.screen, bar_c, (tx + 4, ty + 3, int((TILE - 8) * ratio), 5), border_radius=2)
+                        pygame.draw.rect(self.screen, bar_c, (tx + 4, ty + 3, int((TILE - 13) * ratio), 5), border_radius=2)
 
                     self.screen.blit(sp_cit, (tx + 2, ty + 27))
-                    badge = pygame.Rect(tx + 26, ty + 31, 25, 19)
+                    badge = pygame.Rect(tx + 23, ty + 31, 24, 19)
                     pygame.draw.rect(self.screen, (15, 23, 42), badge, border_radius=6)
                     bcol = ACCENT_RED if tile.water >= danger else (ACCENT_AMBER if tile.vulnerable else TEXT_MAIN)
                     pygame.draw.rect(self.screen, bcol, badge, width=1, border_radius=6)
-                    self.screen.blit(self.fonts["tiny"].render(f"x{tile.residents}", True, bcol), (tx + 31, ty + 33))
+                    self.screen.blit(self.fonts["tiny"].render(f"x{tile.residents}", True, bcol), (tx + 28, ty + 33))
                 elif tile.casualties > 0:
-                    # Visible drowning casualty marker when residents died at >= 85% water
                     self.screen.blit(sp_casualty, (tx + 11, ty + 8))
                     cbadge = pygame.Rect(tx + 14, ty + 34, 26, 16)
                     pygame.draw.rect(self.screen, (127, 29, 29), cbadge, border_radius=5)
@@ -954,7 +962,11 @@ class WouriShieldApp:
                     ct = self.fonts["tiny"].render(f"-{tile.casualties}", True, (255, 255, 255))
                     self.screen.blit(ct, (cbadge.centerx - ct.get_width() // 2, cbadge.y + 1))
 
-                if self.show_elevation and not tile.is_estuary:
+                if self.show_water_pct and not tile.is_estuary and tile.water >= 0.05:
+                    pct_w = int(round(tile.water * 100))
+                    wcol = ACCENT_RED if pct_w >= 85 else (ACCENT_AMBER if pct_w >= 62 else (186, 230, 253))
+                    self.screen.blit(self.fonts["tiny"].render(f"{pct_w}%", True, wcol), (tx + 3, ty + 2))
+                elif self.show_elevation and not tile.is_estuary:
                     self.screen.blit(self.fonts["tiny"].render(f"{int(tile.elevation * 100)}", True, (203, 213, 225)), (tx + 3, ty + 2))
 
         # Pulsing teal highlight on Tier 2 AI Field Tip recommended tile
@@ -1042,17 +1054,30 @@ class WouriShieldApp:
                 ct = self.fonts["tiny"].render(f"{boat.passengers}/{boat.capacity}", True, cnt_col)
                 self.screen.blit(ct, (bx_badge + 40 - ct.get_width() // 2, by_badge + 3))
 
-        # Bottom Map Footer Strip (y=666..710): Contextual Inspector + 0-AP Layer Toggles!
+        # Bottom Map Footer Strip (y=666..710): Contextual Inspector OR 4-Stage Water Depth Legend + Layer Toggles!
         bar_y = gy0 + grid_h + 10
         _draw_panel(self.screen, (gx0 - 4, bar_y, grid_w + 8, 42), bg=PANEL_BG, border=PANEL_BORDER, radius=10, border_w=1)
 
         if self.hover_tile is not None:
             ht = grid.get(*self.hover_tile)
             ml_txt = f" | ML:{int(risk_map[ht.y][ht.x] * 100)}%" if risk_map is not None else ""
-            info = f"({ht.x},{ht.y}) Elev:{int(ht.elevation*100)}% Water:{int(ht.water*100)}%{ml_txt}  —  {hover_hint}"
-            self.screen.blit(self.fonts["small_b"].render(info, True, ACCENT_CYAN if hover_valid else ACCENT_RED), (gx0 + 10, bar_y + 13))
+            info = f"({ht.x},{ht.y}) Water:{int(ht.water*100)}% Elev:{int(ht.elevation*100)}%{ml_txt} — {hover_hint}"
+            self.screen.blit(self.fonts["small_b"].render(info, True, ACCENT_CYAN if hover_valid else ACCENT_RED), (gx0 + 8, bar_y + 13))
         else:
-            self.screen.blit(self.fonts["small"].render(self._t("legend_bottom"), True, TEXT_MUTED), (gx0 + 10, bar_y + 13))
+            # Visual 4-Tier Water Depth Color Scale Legend right under the map!
+            legend_items = [
+                ((52, 68, 88), "Dry <18%" if self.lang == "en" else "Sec <18%"),
+                ((28, 160, 215), "Boat 18%" if self.lang == "en" else "Nav. 18%"),
+                ((12, 74, 152), "Deep 62%" if self.lang == "en" else "Fort 62%"),
+                ((138, 28, 56), "Fatal 85%" if self.lang == "en" else "Mortel 85%"),
+            ]
+            lx_cur = gx0 + 10
+            for sw_col, sw_lbl in legend_items:
+                pygame.draw.rect(self.screen, sw_col, (lx_cur, bar_y + 14, 14, 14), border_radius=3)
+                pygame.draw.rect(self.screen, (148, 163, 184), (lx_cur, bar_y + 14, 14, 14), width=1, border_radius=3)
+                st = self.fonts["small_b"].render(sw_lbl, True, TEXT_MUTED)
+                self.screen.blit(st, (lx_cur + 19, bar_y + 13))
+                lx_cur += 19 + st.get_width() + 14
 
         # 0-AP Layer toggle pills docked cleanly on the right of the map footer
         def toggle_ml():
@@ -1065,17 +1090,27 @@ class WouriShieldApp:
             self.show_ai_paths = not self.show_ai_paths
             self.audio.play_sfx("select")
 
+        def toggle_water_pct():
+            self.show_water_pct = not self.show_water_pct
+            if self.show_water_pct:
+                self.show_elevation = False
+            self.audio.play_sfx("select")
+
         def toggle_elev():
             self.show_elevation = not self.show_elevation
+            if self.show_elevation:
+                self.show_water_pct = False
             self.audio.play_sfx("select")
 
         ml_on = self.show_ml_heatmap and self.campaign.equipped_ai_tier >= 2
-        lx_end = gx0 + grid_w - 6
-        r_el = _draw_pill(self.screen, self.fonts, lx_end - 86, bar_y + 8, f"[{'x' if self.show_elevation else ' '}] Elev", (20, 48, 42) if self.show_elevation else PANEL_ALT, ACCENT_GREEN if self.show_elevation else TEXT_MUTED, ACCENT_GREEN if self.show_elevation else PANEL_BORDER)
+        lx_end = gx0 + grid_w - 4
+        r_el = _draw_pill(self.screen, self.fonts, lx_end - 76, bar_y + 8, f"[{'x' if self.show_elevation else ' '}] Elev", (20, 48, 42) if self.show_elevation else PANEL_ALT, ACCENT_GREEN if self.show_elevation else TEXT_MUTED, ACCENT_GREEN if self.show_elevation else PANEL_BORDER)
         self._clickables.append((r_el, toggle_elev))
-        r_pa = _draw_pill(self.screen, self.fonts, r_el.x - 102, bar_y + 8, f"[{'x' if self.show_ai_paths else ' '}] Routes", (20, 48, 68) if self.show_ai_paths else PANEL_ALT, ACCENT_CYAN if self.show_ai_paths else TEXT_MUTED, ACCENT_CYAN if self.show_ai_paths else PANEL_BORDER)
+        r_wp = _draw_pill(self.screen, self.fonts, r_el.x - 94, bar_y + 8, f"[{'x' if self.show_water_pct else ' '}] Eau%" if self.lang == "fr" else f"[{'x' if self.show_water_pct else ' '}] H2O%", (14, 52, 78) if self.show_water_pct else PANEL_ALT, ACCENT_CYAN if self.show_water_pct else TEXT_MUTED, ACCENT_CYAN if self.show_water_pct else PANEL_BORDER)
+        self._clickables.append((r_wp, toggle_water_pct))
+        r_pa = _draw_pill(self.screen, self.fonts, r_wp.x - 96, bar_y + 8, f"[{'x' if self.show_ai_paths else ' '}] Routes", (20, 48, 68) if self.show_ai_paths else PANEL_ALT, ACCENT_CYAN if self.show_ai_paths else TEXT_MUTED, ACCENT_CYAN if self.show_ai_paths else PANEL_BORDER)
         self._clickables.append((r_pa, toggle_paths))
-        r_ml = _draw_pill(self.screen, self.fonts, r_pa.x - 108, bar_y + 8, f"[{'x' if ml_on else ' '}] ML T+3", (58, 24, 34) if ml_on else PANEL_ALT, (252, 165, 165) if ml_on else TEXT_MUTED, ACCENT_RED if ml_on else PANEL_BORDER)
+        r_ml = _draw_pill(self.screen, self.fonts, r_pa.x - 100, bar_y + 8, f"[{'x' if ml_on else ' '}] ML T+3", (58, 24, 34) if ml_on else PANEL_ALT, (252, 165, 165) if ml_on else TEXT_MUTED, ACCENT_RED if ml_on else PANEL_BORDER)
         self._clickables.append((r_ml, toggle_ml))
 
         # ------------------------------------------------------------------
@@ -1583,6 +1618,12 @@ class WouriShieldApp:
                     self.show_ai_paths = not self.show_ai_paths
                 elif event.key == pygame.K_e:
                     self.show_elevation = not self.show_elevation
+                    if self.show_elevation:
+                        self.show_water_pct = False
+                elif event.key == pygame.K_w:
+                    self.show_water_pct = not self.show_water_pct
+                    if self.show_water_pct:
+                        self.show_elevation = False
                 elif event.key == pygame.K_r:
                     self.start_level(self.selected_level)
         elif event.type == pygame.MOUSEBUTTONDOWN:
