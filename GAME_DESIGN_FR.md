@@ -1,136 +1,131 @@
 # Wouri Shield — Douala Flood Rescue (Game Design & Concept Card)
 
-> Jeu de stratégie 2D au tour par tour sur la résilience face aux inondations urbaines à **Douala (Cameroun)**.  
-> Le joueur coordonne les secours, gère les infrastructures anti-crue et **débloque des modèles d'IA de plus en plus performants** grâce à son score pour affronter des crues de plus en plus extrêmes.
+> Jeu tactique 2D bilingue (**FR / EN**) sur la résilience face aux inondations urbaines à **Douala (Cameroun)**.  
+> Le joueur coordonne les évacuations sur les canaux et rues inondées, gère les infrastructures anti-crue sous pression d'une montée des eaux automatique, et **débloque des modèles d'IA de plus en plus performants** avec ses Crédits de Résilience.
 
 ---
 
-## 1. Concept Card (à rendre à 10h00)
+## 1. Concept Card
 
 - **Nom d'équipe / membres** : **Gradient Ascent** — Dimitri Tchaheu Tchaheu, Ngongbi Laison Chiabi
-- **Scénario** : **A) Flood Rescue** — adapté au contexte réel de **Douala (Cameroun)** (pluies torrentielles saisonnières, drains bouchés et marée de l'estuaire du Wouri).
-- **Idée du jeu en une phrase** : Un jeu tactique 2D au tour par tour où vous coordonnez les secours pendant les inondations à Douala en combinant actions terrain (digues, curage de drains) et modèles d'IA déblocables qui planifient les évacuations et prédisent la montée des eaux.
-- **Objectif du joueur – comment gagner ou scorer ?** : Évacuer un maximum d'habitants vers les zones hautes (abris) avant la fin de la crue (15–20 tours par niveau). Chaque personne sauvée rapporte des **Crédits de Résilience** (bonus pour les sites vulnérables comme écoles/dispensaires) utilisés entre les niveaux pour acheter des modèles d'IA plus avancés et des renforts. Victoire si le taux de survie atteint le seuil requis (ex. ≥ 70 %) sur les 3 quartiers.
-- **Composant IA et pourquoi cette technique** : Progression sur **3 paliers de modèles réels** qui pilotent/planifient les bateaux de secours :
-  1. **Tier 0 (Baseline Glouton)** : cible le groupe le plus proche sans anticiper la crue.
-  2. **Tier 1 (Planification A\* pondéré par risque)** : calcule des trajets sûrs évitant les forts courants et priorise selon `(habitants / tours avant submersion)`.
-  3. **Tier 2 (IA Prédictive ML + Coordinateur Multi-Agents)** : un modèle ML léger (`scikit-learn` / régression entraînée sur des simulations de crue) prédit la carte de risque à `T+3` tours (pluie + marée + drains) et coordonne plusieurs bateaux sans doublon, tout en expliquant ses choix à l'écran (**S2**).
-- **Baseline de comparaison** : Agent **Aléatoire** + **Tier 0 Glouton** (déjà intégré dans le jeu), comparés automatiquement aux **Tier 1** et **Tier 2** sur les 3 cartes de Douala (métrique : % moyen d'habitants sauvés sur plusieurs graines/scénarios météo).
+- **Scénario** : **A) Flood Rescue** — ancré dans l'hydrologie réelle de **Douala (Cameroun)** : pluies torrentielles saisonnières, canaux de drainage (*marigots*) en crue, drains obstrués et marée montante de l'estuaire du Wouri.
+- **Idée du jeu en une phrase** : Un jeu tactique 2D sur carte panoramique 16×11 de Douala où les bateaux de secours ne naviguent que sur les zones suffisamment inondées (`>= 18 %` d'eau) pour évacuer les habitants avant le seuil mortel de `85 %`, pilotés par des modèles d'IA déblocables grâce au score.
+- **Objectif du joueur – comment gagner ou scorer ?** : Évacuer un maximum d'habitants vers les embarcadères des abris en zone haute avant la fin de la crue (15–20 tours par quartier). Chaque habitant sauvé rapporte des **Crédits de Résilience** (`+100 CR` standard, `+200 CR` pour les dispensaires vulnérables, `+300 CR` de bonus de victoire), dépensés au **Labo IA** entre les quartiers pour débloquer des modèles d'IA supérieurs et renforcer la flotte. Victoire si le taux de survie atteint l'objectif (`65 % / 70 % / 75 %`).
+- **Composant IA et pourquoi cette technique** : Progression sur **3 paliers de modèles d'IA réels respectant la navigation sur eau** :
+  1. **Tier 0 — Baseline Glouton** : BFS non pondéré vers le groupe accessible par eau le plus proche ; ignore la montée des eaux, les courants profonds (`2 MP`) et les doublons entre bateaux.
+  2. **Tier 1 — Planificateur A\* Pondéré Risque** : calcule des trajets sûrs minimisant le coût réel en évitant les courants forts et priorise par temps restant avant submersion mortelle (`85 %`) et vulnérabilité.
+  3. **Tier 2 — IA Prédictive ML + Coordinateur Multi-Agents** : un modèle **`scikit-learn` `RandomForestRegressor`** (28 arbres, 13 variables hydro-spatiales, **`R² = 0,9978`** hors échantillon) prédit la heatmap de risque à `T+3` tours, répartit plusieurs bateaux sans doublon via l'**algorithme hongrois (`scipy.optimize.linear_sum_assignment`)**, et affiche un **Conseil Terrain IA** en temps réel (**S2**).
+- **Baseline de comparaison** : **Agent Aléatoire** + **Tier 0 Glouton** évalués en mode autonome sur les 3 quartiers de Douala × 12 graines météo (`wouri_shield/eval/benchmark.py`).
 - **Rôles (nom → rôle)** :
-  - **Dimitri Tchaheu Tchaheu** → Moteur de jeu (`core/`), simulation d'inondation & cartes JSON de Douala, interface Pygame (`ui/`) & intégration
-  - **Ngongbi Laison Chiabi** → Modèles IA (`ai/` : Baseline, A\* Risque, ML Prédictif + Explicabilité S2), script d'évaluation/benchmark (M3), tests unitaires & documentation (diagramme/README)
-- **Plan de réutilisation (bibliothèques, assets, modèles)** : Python (`pygame` 2.6 pour le rendu 2D, `numpy` & `scikit-learn` pour le modèle prédictif, `unittest` de la stdlib pour les tests unitaires), assets CC0 1.0 de **Kenney** (*Interface Sounds*, *Topdown Shooter*, *Roguelike Modern City*) et **OpenGameArt** (*Rain on Window Loop*), icônes vectorielles PNG via Pillow, et assistant IA déclaré dans le README (liste complète dans `assets/LICENSES.md`).
-- **Plus gros risque aujourd'hui** : Trop complexifier la simulation d'eau ou l'UI de boutique au détriment de la boucle jouable et de l'évaluation IA. **Parade** : garder une grille panoramique 16×11 claire, livrer un prototype jouable M1 à 11h30, puis ajouter l'IA Tier 1/2 et le benchmark avant le polish visuel.
+  - **Dimitri Tchaheu Tchaheu** → Moteur de simulation (`core/`), cartes JSON 16×11 de Douala, assets vectoriels SVG/PNG, animations d'eau 60 FPS, interface Pygame bilingue (`ui/`) & intégration
+  - **Ngongbi Laison Chiabi** → Modèles IA (`ai/` : Aléatoire, Glouton, A\* Risque, ML Prédictif + Multi-Agents Hongrois + Explicabilité S2), benchmark M3 (`eval/`), tests unitaires (`tests/`) & documentation
+- **Plan de réutilisation (bibliothèques, assets, modèles)** : Python (`pygame` 2.6 avec chargement SVG natif, `numpy`, `scikit-learn`, `scipy`, `joblib`, `pillow`, `unittest` stdlib), audio CC0 1.0 de **Kenney** (*Interface Sounds*) et **OpenGameArt** (4 musiques de fond CC0 + *Rain on Window Loop*), pack SVG original et badges compteurs bateaux PNG haute définition générés par scripts (`tools/`), ainsi que l'illustration de menu IA et l'assistant de code déclarés dans `assets/LICENSES.md` et le README.
+- **Plus gros risque & parade** : Concilier navigation stricte sur eau uniquement et lisibilité/urgence du gameplay. **Parade** : des canaux de drainage typiques de Douala (*marigots*) relient dès le Tour 1 l'estuaire du Wouri aux embarcadères des abris en zone haute, complétés par le *Clic Malin* et une auto-crue pausable (`6,5 s`).
 
 ---
 
-## 2. Qui dirige le bateau ? & Actions en jeu
+## 2. Règles, Physique de l'Eau & Ergonomie
 
-### Le principe : **Pilotage IA supervisé (Human-in-the-loop)**
-Les **bateaux / pirogues de secours** suivent automatiquement le **modèle d'IA actuellement équipé**, mais le joueur garde le contrôle stratégique de la ville et peut **corriger (override)** l'IA à tout moment.
+### Navigation stricte sur l'eau & Seuil mortel
+- **Règle d'eau navigable (`eau >= 18 %`)** : les bateaux ne peuvent **se déplacer que sur les cases disposant d'un niveau d'eau suffisant** (canaux de drainage, estuaire du Wouri et rues inondées). Le terrain sec (`< 18 %`) est strictement inaccessible aux bateaux ; tenter d'y rediriger un bateau affiche une alerte explicite.
+- **Embarquement & Accostage aux abris** : les bateaux embarquent les habitants sur leur case ou sur une rive adjacente, et débarquent automatiquement dès qu'ils accostent à côté d'un **Abri en zone haute**.
+- **Courants profonds (`>= 62 %`)** : traverser des eaux profondes coûte `2 MP` au lieu de `1 MP`, ce qui rend la planification A\* Risque réellement plus rapide que le modèle glouton.
+- **Seuil mortel de submersion (`>= 85 %`)** :
+  - À partir de `60 %` d'eau, les cases occupées affichent un cadre rouge clignotant et une jauge de danger critique.
+  - À **`>= 85 %` d'eau**, les habitants encore présents **meurent** : la case affiche un marqueur rouge de perte (`X -N`), déclenche une alerte sonore et incrémente le compteur **`MORTS`** dans la barre supérieure.
 
-Ce système offre deux avantages majeurs :
-1. Le joueur **ressent concrètement les limites du Tier 0** (qui fonce sur le plus proche au lieu du plus menacé) et le gain énorme quand il achète le **Tier 1** puis le **Tier 2**.
-2. Les mêmes modèles IA peuvent tourner en **mode autonome** pour le benchmark automatique (**M3**).
-
-### Déroulement d'un tour (3 phases claires)
-
-#### Phase 1 — Plan de l'IA & Explicabilité (affichage avant action)
-Au début du tour, le modèle IA équipé calcule et affiche sur la carte :
-- Le **trajet prévu** de chaque bateau (ligne pointillée + cible).
-- L'**explication de la décision (S2)** en survolant un bateau ou dans le panneau latéral :
-  - *Tier 0* : « Cible la plus proche (distance = 3) »
-  - *Tier 1* : « Priorité haute : 4 habitants, submergé dans 2 tours, trajet sûr »
-  - *Tier 2* : « Risque prédit T+3 = 87 % (marée + drain bouché) ; Bateau #1 assigné à Nord, Bateau #2 à Sud » + **heatmap de risque T+3** sur la carte.
-
-#### Phase 2 — Actions du Joueur (`3 Points d'Action` par tour)
-Le joueur clique sur la carte pour agir avant de valider le tour :
-
-| Action | Coût | Effet en jeu | Intérêt tactique |
-| :--- | :---: | :--- | :--- |
-| **1. Poser une digue (sacs de sable)** | 1 PA | Place une barrière temporaire sur une case sèche/peu inondée (bloque/ralentit l'entrée d'eau pendant 4 tours). | Protéger un quartier bas ou un dispensaire le temps que le bateau arrive. |
-| **2. Curer un drain bouché** | 1 PA | Débouche une case *Drain obstrué* → l'eau s'écoule et baisse sur la case et ses voisines. | Mécanique emblématique de Douala : coupe net la montée locale de l'eau. |
-| **3. Rediriger un bateau (Override)** | 1 PA | Force un bateau à changer de cible sur ce tour (ignore la décision de l'IA). | Indispensable quand on a encore le modèle Tier 0 (glouton) ou face à un imprévu. |
-| **4. Inspecter / Basculer les calques** | 0 PA | Affiche l'altitude, la heatmap prédictive (Tier 2) ou le détail du score IA. | Comprendre *pourquoi* l'IA agit ainsi (**S2**). |
-
-#### Phase 3 — Résolution (`Espace` / Bouton « Tour suivant »)
-1. **Déplacement & sauvetage** : chaque bateau avance de `2–3` cases vers sa cible, embarque les habitants (jusqu'à sa capacité, ex. `4` personnes) et dépose ses passagers dès qu'il touche une case **Abri (zone haute)** → gain immédiat de **Crédits de Résilience**.
-2. **Montée & propagation de l'eau** :
-   - La pluie ajoute de l'eau sur toute la carte.
-   - L'estuaire du Wouri fait monter l'eau depuis le bord rivière/mer (selon le cycle de marée au niveau 3).
-   - L'eau s'écoule des cases hautes vers les cases basses, **sauf** derrière une digue (ralenti) et s'accumule autour des **drains bouchés**.
-3. **Bilan du tour** : si l'eau dépasse le seuil critique (`≥ 1.0`) sur une case contenant encore des habitants, ceux-ci sont perdus. On passe au tour suivant jusqu'à la fin de la crue.
+### Pilotage IA supervisé & Auto-Crue pausable (`6,5 s`)
+1. **Phase 1 — Plan IA & Explicabilité (S2)** : chaque tour, le modèle équipé affiche les trajets navigables en pointillés, les crochets de ciblage, l'explication détaillée par bateau et (au Tier 2) la **heatmap ML `T+3`** + un **Conseil Terrain IA** pulsant en turquoise. Un sélecteur **`T0 / T1 / T2`** permet de comparer en direct les modèles débloqués sur le même tour.
+2. **Phase 2 — Actions Terrain ergonomiques (`3 PA` / tour + Clic Malin)** :
+   - **Clic Malin (`[S]`, actif par défaut)** : un seul clic suffit — cliquer un **drain bouché** le cure (`1 PA`), cliquer un **bateau** puis une zone navigable le redirige (`1 PA`), cliquer une **case urbaine sèche/peu inondée** pose une digue (`1 PA`). **Clic droit** annule la sélection.
+   - Boutons dédiés avec icônes SVG (`[1] Digue`, `[2] Drain`, `[3] Rediriger`) + prévisualisation de l'action sous la carte au survol.
+   - Calques `0 PA` (`[M]` Heatmap ML `T+3`, `[L]` Routes IA, `[E]` Altitude) + bascule bilingue **`FR / EN`** + Plein écran **`F11`**.
+3. **Phase 3 — Auto-Crue temps réel & Résolution (`ESPACE` / `[P]` Pause)** :
+   - Une **jauge de compte à rebours de 6,5 secondes** fait avancer automatiquement la crue et les bateaux pour maintenir une vraie pression temporelle.
+   - Appuyer sur **`[P]`** (ou cliquer **`PAUSE`**) fige instantanément la crue pour analyser le plan IA ou présenter calmement au jury.
 
 ---
 
-## 3. Progression dans le jeu (3 quartiers de Douala + Labo IA)
+## 3. Progression dans le jeu (3 Quartiers de Douala + Labo IA)
 
 ### Économie & Score
-- **+100 Crédits** par habitant évacué vers un abri.
-- **+200 Crédits** par personne évacuée d'un bâtiment vulnérable (école / dispensaire).
-- **+300 Crédits** de bonus de fin de niveau si le taux de survie ≥ objectif du niveau.
+- **`+100 CR`** par habitant standard déposé à un embarcadère d'abri.
+- **`+200 CR`** par patient évacué d'un dispensaire vulnérable.
+- **`+300 CR`** de bonus de quartier sécurisé si l'objectif de survie est atteint.
 
 ### Boutique entre les niveaux (« Centre de Crise — Labo IA »)
 
-| Catégorie | Amélioration | Coût suggéré | Effet concret |
+| Catégorie | Amélioration | Coût | Effet concret |
 | :--- | :--- | :---: | :--- |
-| **Modèle IA** | **Tier 1 — Planificateur A\* Risque** | 600 | Remplace le glouton : évite les courants profonds, priorise par urgence de submersion, affiche les raisons. |
-| **Modèle IA** | **Tier 2 — IA Prédictive ML + Multi-Agents** | 1200 | Ajoute la **heatmap d'inondation T+3** (modèle ML), coordonne plusieurs bateaux sans doublon et suggère où poser les digues. |
-| **Flotte** | **+1 Pirogue / Bateau de secours** | 500 | Ajoute une unité sur la carte (utile dès le niveau 2, crucial au niveau 3). |
-| **Flotte** | **Capacité embarquement +2** | 400 | Passe de 4 à 6 habitants par trajet (moins d'allers-retours vers l'abri). |
-| **Terrain** | **Équipe d'intervention (+1 PA/tour)** | 500 | Passe de 3 à 4 Points d'Action par tour. |
+| **Modèle IA** | **Tier 1 — Planificateur A\* Risque** | 600 CR | Évite les courants profonds (`2 MP`), priorise avant le seuil mortel 85 %, explique ses choix. |
+| **Modèle IA** | **Tier 2 — ML Prédictif + Multi-Agents** | 1 200 CR | Heatmap de risque `T+3` (`scikit-learn`), coordination multi-bateaux hongroise et Conseils Terrain IA. |
+| **Flotte** | **+1 Bateau de secours** (jusqu'à 3) | 500 CR | Déploie une unité supplémentaire ; synergie maximale avec l'IA Tier 2 Multi-Agents. |
+| **Flotte** | **Capacité Bateau +2** (jusqu'à 8) | 400 CR | Passe de 4 → 6 → 8 places par bateau (moins d'allers-retours aux abris). |
+| **Terrain** | **Équipe Terrain (+1 PA)** (jusqu'à 5) | 500 CR | Permet davantage de digues, curages de drains et redirections chaque tour. |
 
-### Les 3 niveaux (fichiers JSON séparés du code → **S1** & **S3**)
-
-1. **Niveau 1 — Makepe / Bepanda *(Pluie de saison)***
-   - *Défi* : 15 tours, pluie modérée, 1 bateau, modèle **Tier 0** imposé au départ.
-   - *Objectif* : ≥ 65 % d'habitants sauvés. Permet d'apprendre les actions et de gagner ~700–1000 crédits pour acheter le **Tier 1**.
-2. **Niveau 2 — Ndogpassi / Mabanda *(Orage + Drains bouchés)***
-   - *Défi* : 18 tours, pluie forte + plusieurs **drains bouchés** qui créent des montées d'eau soudaines.
-   - *Objectif* : ≥ 70 % sauvés. Le Tier 0 se fait vite piéger ; le **Tier 1** + curage des drains fait la différence. Permet d'économiser pour le **Tier 2**.
-3. **Niveau 3 — Bonabéri / Deido *(Grande Marée du Wouri + Pluie extrême)***
-   - *Défi* : 20 tours, double menace (pluie + marée montante par l'estuaire du Wouri) et plusieurs zones vulnérables éloignées.
-   - *Objectif* : ≥ 75 % sauvés. L'IA **Tier 2** (heatmap prédictive T+3 + coordination multi-bateaux) devient déterminante.
+### Les 3 Quartiers de Douala (Cartes JSON panoramiques `16×11` — S1 & S3)
+1. **Niveau 1 — Makepe / Bepanda *(Pluie Saisonnière Intense)*** : 15 tours, 18 habitants, 1 dispensaire, 2 drains bouchés, objectif `>= 65 %`.
+2. **Niveau 2 — Ndogpassi / Mabanda *(Orage Violent + Drains Bouchés)*** : 18 tours, 24 habitants, 2 dispensaires, 4 drains bouchés créant des montées mortelles rapides, objectif `>= 70 %`.
+3. **Niveau 3 — Bonabéri / Estuaire du Wouri *(Grande Marée + Orage Extrême)*** : 20 tours, 30 habitants, 3 dispensaires, 4 drains bouchés + forte poussée de marée depuis le Wouri, objectif `>= 75 %`.
 
 ---
 
-## 4. Architecture modulaire prévue (pour M4 & S1–S3)
+## 4. Résultats Quantitatifs du Benchmark M3
+
+Évaluation autonome sur **12 graines météo × 3 quartiers de Douala** (2 bateaux, navigation stricte sur eau, sans action humaine ; **`R² = 0,9978`** hors échantillon pour le `RandomForestRegressor`) :
+
+| Modèle | Survie Moy. % | Niv. 1 (Makepe) | Niv. 2 (Ndogpassi) | Niv. 3 (Bonabéri) | Victoires | Crédits Moy. |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Baseline Aléatoire | 42,2 % | 57,0 % | 37,8 % | 31,9 % | 8,3 % | 1 300 |
+| Tier 0 : Baseline Glouton | 64,2 % | 88,9 % | 56,9 % | 46,7 % | 33,3 % | 1 956 |
+| Tier 1 : A\* Pondéré Risque | 71,3 % | 94,5 % | 70,1 % | 49,4 % | 63,9 % | 2 408 |
+| **Tier 2 : ML Prédictif + Multi-Agents** | **71,6 %** | **88,9 %** | **75,0 %** | **50,9 %** | **66,7 %** | **2 508** |
+
+> **Enseignement clé** : le Tier 2 double le taux de victoire autonome face au Glouton (`66,7 %` contre `33,3 %`) et gagne `+18,1` points de survie sur les crues par drains bouchés de Ndogpassi. Sur la grande marée de Bonabéri, les bateaux seuls plafonnent autour de `~51 %`, illustrant concrètement pourquoi **l'action humaine sur les infrastructures urbaines** (curage des drains et digues guidés par les conseils de l'IA) reste indispensable pour une ville résiliente.
+
+---
+
+## 5. Structure Réelle du Projet
 
 ```text
-wouri_shield/
-├── config/
-│   ├── settings.json          # Coûts, seuils d'eau, points d'action (S3)
-│   └── levels/
-│       ├── level1_makepe.json
-│       ├── level2_ndogpassi.json
-│       └── level3_bonaberi.json
-├── core/
-│   ├── grid.py                # Carte 2D, altitude, eau, drains, digues, propagation
-│   ├── entities.py            # Bateaux, habitants, abris, bâtiments vulnérables
-│   └── game_state.py          # Boucle de tour, score, victoire/défaite, actions joueur
-├── ai/
-│   ├── base.py                # Interface commune AgentIA (plan + explications)
-│   ├── baseline.py            # Agent aléatoire + Tier 0 Glouton
-│   ├── risk_planner.py        # Tier 1 : A* pondéré par risque + score d'urgence
-│   └── ml_coordinator.py      # Tier 2 : Modèle ML prédiction crue T+3 + affectation multi-bateaux
-├── ui/
-│   ├── renderer.py            # Affichage Pygame (grille, eau, heatmap, trajets, HUD explicable)
-│   └── shop.py                # Écran Labo IA & Upgrades entre niveaux
-├── eval/
-│   └── benchmark.py           # Évaluation M3 : Aléatoire vs Tier 0 vs Tier 1 vs Tier 2
+Gradient-Ascent/
+├── main.py                              # Point d'entrée du jeu
+├── requirements.txt                     # Dépendances Python
+├── GAME_DESIGN.md / GAME_DESIGN_FR.md   # Documentation de design bilingue & Concept Card
+├── assets/
+│   ├── LICENSES.md                      # Registre complet des licences CC0 & outils IA
+│   ├── audio/                           # 4 musiques CC0, boucle pluie, 11 SFX Kenney
+│   ├── images/
+│   │   ├── menu_bg_douala.png           # Illustration du menu (Douala / Pont sur le Wouri)
+│   │   └── boat_badges/                 # 7 badges compteurs bateaux PNG haute def + LEDs
+│   └── svg/                             # 19 tuiles & entités vectorielles SVG originales
+├── tools/
+│   ├── build_svg_assets.py              # Script reproductible de génération SVG (S4)
+│   └── build_boat_badges.py             # Script reproductible des badges bateaux PNG (S4)
 ├── tests/
-│   └── test_core.py           # Tests unitaires logique cœur & physique d'eau (S1)
-└── main.py                    # Point d'entrée du jeu
+│   ├── test_core.py                     # Tests unitaires hydrologie, navigation eau, seuil mortel & IA
+│   └── test_ui_smoke.py                 # Tests UI 5 écrans, FR/EN et auto-crue pausable
+└── wouri_shield/
+    ├── i18n.py                          # Dictionnaire complet bilingue EN / FR
+    ├── config/
+    │   ├── settings.json                # Paramètres physique, économie & upgrades (S3)
+    │   └── levels/                      # 3 cartes JSON 16x11 de Douala (S1, S3)
+    ├── core/
+    │   ├── entities.py                  # Tile, Boat, AIPlan, FieldTip, CampaignState
+    │   ├── grid.py                      # FloodGrid hydrologie, canaux, navigation eau & pertes
+    │   └── game_state.py                # Boucle de tour, actions joueur, score & logs
+    ├── ai/
+    │   ├── base.py                      # Interface BaseAI, BFS eau & A* Risque
+    │   ├── baseline.py                  # RandomBaselineAI + Tier 0 GreedyBaselineAI
+    │   ├── risk_planner.py              # Tier 1 RiskAStarPlannerAI
+    │   ├── ml_coordinator.py            # Tier 2 RandomForest T+3 + Multi-Agents hongrois
+    │   └── factory.py                   # Fabrique des paliers d'IA
+    ├── eval/
+    │   ├── benchmark.py                 # Script d'évaluation M3 multi-graines
+    │   └── benchmark_results.json       # Résultats M3 affichés dans le jeu
+    └── ui/
+        ├── app.py                       # App Pygame 5 écrans (carte 16x11, Clic Malin, F11)
+        ├── assets.py                    # Chargeur SVG/PNG avec cache
+        ├── audio.py                     # Gestionnaire musiques, pluie & SFX
+        └── water_fx.py                  # Vagues 60 FPS, écume, sillages & pluie tropicale
 ```
-
----
-
-## 5. Planning d'exécution recommandé
-
-- **09h15 – 09h55** : Finaliser la Concept Card + générer le squelette du projet et le moteur `core/` jouable minimal.
-- **10h00** : Remise de la Concept Card.
-- **10h00 – 11h30** : **M1 jouable** (grille Douala Niveau 1, eau qui monte, 1 bateau + actions joueur digue/drain/override, victoire/défaite).
-- **11h30 – 13h00** : **M2 + S2** (Tier 0, Tier 1 A\* risque, Tier 2 ML prédictif + heatmap & explications + boutique d'upgrades).
-- **13h00 – 14h00** : **M3 + S1** (niveaux 2 & 3 de Douala, benchmark automatique IA vs Baseline avec résultats chiffrés, tests `unittest`).
-- **14h00 – 14h45** : Polish visuel, logs propres (**S3**), captures/vidéo de backup.
-- **14h45 – 15h00** : Code freeze, diagramme d'architecture (**M4**), **README.md** (**M5**), répétition du pitch (4 min).

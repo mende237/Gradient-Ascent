@@ -16,8 +16,9 @@ logs/
 *.log
 *.tmp
 
-# Raw downloaded archives (curated CC0 assets live in assets/audio, assets/images, assets/svg)
+# Raw downloaded archives & local challenge brief PDF
 assets/raw/
+AI_GAME_JAM.pdf
 
 # Cached trained ML artifacts (re-generated automatically in <2s if absent)
 *.joblib

@@ -1,6 +1,6 @@
 # Assets & Licences (Wouri Shield — Douala Flood Rescue)
 
-Tous les assets tiers téléchargés et réutilisés dans ce projet sont sous licence **CC0 1.0 Universal (Domaine Public)**.
+Tous les assets tiers utilisés dans ce projet sont sous licence **CC0 1.0 Universal (Domaine Public)**.
 
 ## Musiques de fond & Ambiance (`assets/audio/`)
 
@@ -18,15 +18,10 @@ Tous les assets tiers téléchargés et réutilisés dans ce projet sont sous li
 | :--- | :--- | :--- | :--- |
 | `click.wav`, `select.wav`, `confirm.wav`, `build_dike.wav`, `clear_drain.wav`, `override.wav`, `turn_end.wav`, `alert.wav`, `upgrade.wav`, `victory.wav`, `defeat.wav` | **Kenney — Interface Sounds** (miroir WAV par Calinou) | https://kenney.nl/assets/interface-sounds & https://github.com/Calinou/kenney-interface-sounds | CC0 1.0 Universal |
 
-## Images, Sprites & UI (`assets/images/`)
+## Images, Badges PNG & Vecteurs SVG (`assets/images/`, `assets/svg/`)
 
-| Fichier(s) | Pack / Auteur | Source | Licence |
+| Fichier(s) | Description / Auteur | Source | Licence |
 | :--- | :--- | :--- | :--- |
-| `citizen_1.png` .. `citizen_4.png`, `tile_grass.png`, `tile_grass_alt.png`, `tile_earth.png`, `tile_concrete.png`, `tile_concrete_alt.png`, `tile_roof_orange.png`, `tile_water.png`, `tile_road.png` | **Kenney — Topdown Shooter Pack** | https://opengameart.org/content/topdown-shooter | CC0 1.0 Universal |
-| `roguelike_city_sheet.png` | **Kenney — Roguelike Modern City Pack** | https://opengameart.org/content/roguelike-modern-city-pack | CC0 1.0 Universal |
-| `ui/*.png` | **Kenney — UI Pack & Sci-Fi UI Pack** | https://opengameart.org/content/ui-pack & https://opengameart.org/content/ui-pack-sci-fi | CC0 1.0 Universal |
-| `boat.png`, `dike.png`, `drain_clogged.png`, `drain_clear.png`, `shelter.png`, `clinic.png`, `house.png`, `boat_badges/*.png` (badges compteurs de bateaux haute définition + LEDs passagers) | **Icônes et badges PNG originaux** générés par script Python/Pillow (`tools/build_boat_badges.py`) par l'équipe *Gradient Ascent* | Projet local | CC0 / Projet Gradient Ascent |
-| `assets/svg/*.svg` (19 tuiles et entités vectorielles : terrain urbain, zone haute, palmiers, routes, canaux de drainage, estuaire du Wouri, maisons Douala, dispensaire, abri, bateau, digues, drains, marqueur pertes) | **Pack vectoriel SVG original** créé pour Pygame 2.6 (`tools/build_svg_assets.py`) par l'équipe *Gradient Ascent* | Projet local | CC0 / Projet Gradient Ascent |
-| `menu_bg_douala.png` | **Illustration d'arrière-plan du menu (Douala / Pont sur le Wouri)** — générée par outil IA d'image (déclaré conformément aux règles M2/M5 ; ne constitue pas le composant IA de gameplay) | Généré pendant le jam | Usage projet Gradient Ascent |
-
-> Les archives brutes d'origine (et leurs fichiers `LICENSE.txt`) sont conservées dans `assets/raw/` pour traçabilité.
+| `assets/svg/*.svg` (19 fichiers) | **Pack vectoriel SVG original** (tuiles urbaines, zones hautes, palmiers, routes, canaux de drainage Douala, estuaire du Wouri, maisons, dispensaire, abri, bateau, digues, drains, marqueur pertes) généré par `tools/build_svg_assets.py` (*Gradient Ascent*) | Projet local | CC0 / Projet Gradient Ascent |
+| `assets/images/boat_badges/*.png` (7 fichiers) | **Badges compteurs de bateaux haute définition** (capsules métalliques `B1/B2/B3/FULL` + LEDs passagers) générés par `tools/build_boat_badges.py` (*Gradient Ascent*) | Projet local | CC0 / Projet Gradient Ascent |
+| `assets/images/menu_bg_douala.png` | **Illustration d'arrière-plan du menu (Douala / Pont sur le Wouri)** — générée par outil IA d'image (déclarée conformément aux règles M2/M5 ; ne constitue pas le composant IA de gameplay) | Généré pendant le jam | Usage projet Gradient Ascent |
