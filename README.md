@@ -2,14 +2,19 @@
 
 > **Wouri Shield** is a bilingual (**EN / FR**) 2D tactical strategy game addressing **recurring urban flash floods, clogged stormwater drainage canals, and Wouri estuary tidal surges in Douala, Cameroon**, where players coordinate rescue boats and flood defenses while unlocking progressively smarter AI models.
 
+- **Repository**: [https://github.com/mende237/Gradient-Ascent](https://github.com/mende237/Gradient-Ascent)
+- **Team**: **Gradient Ascent** — Dimitri Tchaheu Tchaheu & Ngongbi Laison Chiabi
+
 ---
 
 ## Setup and Controls
 
 ### Prerequisites & Installation
 - **Python 3.10+** (tested on Python 3.12 with `pygame 2.6.1`)
-- Install dependencies:
+- Clone the repository and install dependencies:
   ```bash
+  git clone https://github.com/mende237/Gradient-Ascent.git
+  cd Gradient-Ascent
   pip install -r requirements.txt
   ```
 
