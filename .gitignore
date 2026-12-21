@@ -16,9 +16,10 @@ logs/
 *.log
 *.tmp
 
-# Raw downloaded archives & local challenge brief PDF
+# Raw downloaded archives, local challenge brief & private presenter notes
 assets/raw/
 AI_GAME_JAM.pdf
+docs/QA_CHEATSHEET.md
 
 # Cached trained ML artifacts (re-generated automatically in <2s if absent)
 *.joblib
