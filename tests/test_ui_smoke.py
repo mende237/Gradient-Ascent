@@ -149,6 +149,12 @@ class TestUISmoke(unittest.TestCase):
             self.assertIsNotNone(app.game.current_plan.field_tip)
             app.render_frame()
 
+            # Returning to Main Menu must work cleanly without error and keep demo mode active
+            app.go_menu()
+            self.assertEqual(app.mode, "menu")
+            self.assertTrue(app.demo_mode)
+            app.render_frame()
+
             # Toggle back to normal Tier 0 campaign cleanly
             app.toggle_demo_mode()
             self.assertFalse(app.demo_mode)

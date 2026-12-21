@@ -475,46 +475,6 @@ class WouriShieldApp:
         self.mode = "menu"
         self.audio.set_rain(False)
         self.audio.play_music("music_menu.mp3")
-        if demo_mode:
-            self.activate_demo_mode(silent=True)
-        if start_level is not None:
-            self.start_level(start_level)
-
-    def activate_demo_mode(self, silent: bool = False) -> None:
-        """Unlock all AI tiers (T0/T1/T2) and max fleet/AP upgrades for live stage demos."""
-        upg = self.settings["upgrades"]
-        self.demo_mode = True
-        self.campaign.unlocked_ai_tiers = [0, 1, 2]
-        self.campaign.equipped_ai_tier = 2
-        self.campaign.extra_boats = int(upg["extra_boat"]["max_level"])
-        self.campaign.capacity_upgrades = int(upg["boat_capacity"]["max_level"])
-        self.campaign.ap_upgrades = int(upg["extra_ap"]["max_level"])
-        self.campaign.credits = max(self.campaign.credits, 2500)
-        self.selected_level = 2  # Ndogpassi showcases clogged drains, 2 clinics & T+3 heatmap immediately
-        if not silent:
-            self.audio.play_sfx("upgrade")
-            self._toast(self._t("toast_demo_on"), ACCENT_GREEN, 3.0)
-
-    def reset_campaign(self, silent: bool = False) -> None:
-        """Reset progression back to normal starting Tier 0 campaign."""
-        lang = self.campaign.language
-        audio_on = self.campaign.audio_enabled
-        self.demo_mode = False
-        self.selected_level = 1
-        self.campaign = CampaignState(
-            credits=int(self.settings["economy"]["starting_credits"]),
-            language=lang,
-            audio_enabled=audio_on,
-        )
-        if not silent:
-            self.audio.play_sfx("click")
-            self._toast(self._t("toast_demo_off"), ACCENT_CYAN, 2.2)
-
-    def toggle_demo_mode(self) -> None:
-        if self.demo_mode:
-            self.reset_campaign()
-        else:
-            self.activate_demo_mode()
 
     def go_districts(self) -> None:
         self.audio.play_sfx("click")
