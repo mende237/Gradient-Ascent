@@ -487,6 +487,123 @@ class WouriShieldApp:
             return "redirect", g.boats[0].boat_id, g.ap > 0, self._t("hint_redirect_boat", id=g.boats[0].boat_id)
         return "none", None, False, self._t("override_pick_boat")
 
+    def _describe_tile_objects(self, gx: int, gy: int) -> Tuple[str, str]:
+        """Return (primary_object_name, secondary_tags) for the hovered map tile (EN/FR)."""
+        assert self.game is not None
+        g = self.game
+        tile = g.grid.get(gx, gy)
+        names: List[str] = []
+
+        boat = next((b for b in g.boats if b.pos == (gx, gy)), None)
+        if boat is not None:
+            names.append(self._t("obj_boat", id=boat.boat_id, p=boat.passengers, cap=boat.capacity))
+
+        if tile.building == "shelter":
+            names.append(self._t("obj_shelter"))
+        elif tile.building == "clinic":
+            names.append(self._t("obj_clinic"))
+        elif tile.building in ("house_terracotta", "house_zinc"):
+            names.append(self._t("obj_house"))
+
+        if tile.drain == "clogged":
+            names.append(self._t("obj_drain_clogged"))
+        elif tile.drain == "clear":
+            names.append(self._t("obj_drain_clear"))
+
+        if tile.has_dike:
+            names.append(self._t("obj_dike", t=tile.dike_turns))
+
+        if not names:
+            tmap = {
+                "canal": "obj_canal",
+                "estuary": "obj_estuary",
+                "shoreline": "obj_shoreline",
+                "highground": "obj_highground",
+                "park": "obj_park",
+                "road_h": "obj_road",
+                "road_v": "obj_road",
+                "road_cross": "obj_road",
+                "urban": "obj_urban",
+            }
+            names.append(self._t(tmap.get(tile.terrain, "obj_urban")))
+
+        primary = names[0]
+        extras = names[1:]
+        if tile.residents > 0:
+            extras.append(self._t("obj_residents", n=tile.residents))
+        elif tile.casualties > 0:
+            extras.append(self._t("obj_casualties", n=tile.casualties))
+        return primary, " · ".join(extras)
+
+    def _draw_hover_tooltip(
+        self,
+        gx0: int,
+        gy0: int,
+        grid_w: int,
+        grid_h: int,
+        risk_map: Optional[List[List[float]]],
+        hover_valid: bool,
+        hover_hint: str,
+    ) -> None:
+        """Render a crisp floating tooltip card displaying the hovered object's name & water status."""
+        if self.hover_tile is None or self.game is None:
+            return
+        hx, hy = self.hover_tile
+        tile = self.game.grid.get(hx, hy)
+        primary, extra = self._describe_tile_objects(hx, hy)
+
+        # Water depth tier tag
+        w = tile.water
+        crit = float(self.game.grid.physics["critical_water_level"])
+        deep = float(self.game.grid.physics["deep_water_threshold"])
+        min_nav = self.game.grid.min_boat_water()
+        if w >= crit:
+            w_tag, w_col = self._t("water_state_fatal"), ACCENT_RED
+        elif w >= deep:
+            w_tag, w_col = self._t("water_state_deep"), ACCENT_AMBER
+        elif w >= min_nav or tile.is_canal or tile.is_estuary:
+            w_tag, w_col = self._t("water_state_nav"), ACCENT_CYAN
+        else:
+            w_tag, w_col = self._t("water_state_dry"), TEXT_MUTED
+
+        water_lbl = "Eau" if self.lang == "fr" else "Water"
+        ml_part = f"  |  ML T+3: {int(risk_map[hy][hx] * 100)}%" if (risk_map is not None and not tile.is_estuary) else ""
+        stat_line = f"{water_lbl}: {int(round(w * 100))}% ({w_tag}){ml_part}"
+
+        t_title = self.fonts["body_b"].render(primary, True, TEXT_MAIN)
+        t_extra = self.fonts["small_b"].render(extra, True, ACCENT_AMBER) if extra else None
+        t_stat = self.fonts["small"].render(stat_line, True, w_col)
+        t_hint = self.fonts["tiny"].render(hover_hint, True, ACCENT_CYAN if hover_valid else (252, 165, 165))
+
+        lines_w = [t_title.get_width(), t_stat.get_width(), t_hint.get_width()]
+        if t_extra:
+            lines_w.append(t_extra.get_width())
+        tw = max(lines_w) + 24
+        th = 66 + (18 if t_extra else 0)
+
+        # Anchor cleanly beside the hovered tile, flipping automatically near edges!
+        tile_px = gx0 + hx * self.TILE_SIZE
+        tile_py = gy0 + hy * self.TILE_SIZE
+        tip_x = tile_px + self.TILE_SIZE + 10
+        if tip_x + tw > gx0 + grid_w - 4:
+            tip_x = tile_px - tw - 10
+        tip_x = max(gx0 + 4, min(gx0 + grid_w - tw - 4, tip_x))
+        tip_y = tile_py - 4
+        if tip_y + th > gy0 + grid_h - 4:
+            tip_y = gy0 + grid_h - th - 4
+        tip_y = max(gy0 + 4, tip_y)
+
+        _draw_panel(self.screen, (tip_x, tip_y, tw, th), bg=(10, 18, 34), border=ACCENT_CYAN if hover_valid else ACCENT_AMBER, radius=10, border_w=2, alpha=242)
+        cy = tip_y + 8
+        self.screen.blit(t_title, (tip_x + 12, cy))
+        cy += 20
+        if t_extra:
+            self.screen.blit(t_extra, (tip_x + 12, cy))
+            cy += 17
+        self.screen.blit(t_stat, (tip_x + 12, cy))
+        cy += 17
+        self.screen.blit(t_hint, (tip_x + 12, cy))
+
     def _handle_grid_click(self, gx: int, gy: int) -> None:
         if self.game is None or self.game.finished:
             return
@@ -1059,15 +1176,18 @@ class WouriShieldApp:
         # Pass 5: Dramatic Casualty Shockwaves, Splash Bursts & Floating "-N LOST!" Popups ON TOP
         self.water_fx.draw_casualty_effects(self.screen, gx0, gy0, self.fonts["small_b"], lang=self.lang)
 
+        # Pass 6: Floating Object-Name Hover Tooltip right beside hovered tile
+        self._draw_hover_tooltip(gx0, gy0, grid_w, grid_h, risk_map, hover_valid, hover_hint)
+
         # Bottom Map Footer Strip (anchored cleanly at unshaken GRID_X0/GRID_Y0)
         bar_y = self.GRID_Y0 + grid_h + 10
         _draw_panel(self.screen, (self.GRID_X0 - 4, bar_y, grid_w + 8, 42), bg=PANEL_BG, border=PANEL_BORDER, radius=10, border_w=1)
 
         if self.hover_tile is not None:
             ht = grid.get(*self.hover_tile)
-            ml_txt = f" | ML:{int(risk_map[ht.y][ht.x] * 100)}%" if risk_map is not None else ""
-            info = f"({ht.x},{ht.y}) Water:{int(ht.water*100)}% Elev:{int(ht.elevation*100)}%{ml_txt} — {hover_hint}"
-            self.screen.blit(self.fonts["small_b"].render(info, True, ACCENT_CYAN if hover_valid else ACCENT_RED), (gx0 + 8, bar_y + 13))
+            obj_name, _ = self._describe_tile_objects(ht.x, ht.y)
+            info = f"{obj_name} ({ht.x},{ht.y})  ·  {hover_hint}"
+            self.screen.blit(self.fonts["small_b"].render(info, True, ACCENT_CYAN if hover_valid else ACCENT_RED), (self.GRID_X0 + 8, bar_y + 13))
         else:
             # Visual 4-Tier Water Depth Color Scale Legend right under the map!
             legend_items = [

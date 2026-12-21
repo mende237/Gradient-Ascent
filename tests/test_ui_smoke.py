@@ -109,6 +109,24 @@ class TestUISmoke(unittest.TestCase):
         finally:
             pygame.quit()
 
+    def test_hover_object_names_in_fr_and_en(self):
+        app = WouriShieldApp(headless=True)
+        try:
+            app.start_level(2)
+            # Test hovering clinic (6,6), clogged drain (7,6), shelter (2,1), boat (8,5), canal (2,4)
+            for lang in ("en", "fr"):
+                app.campaign.language = lang
+                for coord in ((6, 6), (7, 6), (2, 1), (8, 5), (2, 4), (0, 10)):
+                    name, _ = app._describe_tile_objects(*coord)
+                    self.assertTrue(len(name) > 3)
+                    # Simulate hovering that tile and rendering tooltip cleanly
+                    px = app.GRID_X0 + coord[0] * app.TILE_SIZE + 10
+                    py = app.GRID_Y0 + coord[1] * app.TILE_SIZE + 10
+                    pygame.mouse.set_pos((px, py))
+                    app.render_frame()
+        finally:
+            pygame.quit()
+
 
 if __name__ == "__main__":
     unittest.main()
