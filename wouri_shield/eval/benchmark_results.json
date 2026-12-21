@@ -1,0 +1,63 @@
+{
+  "num_seeds": 12,
+  "boats": 2,
+  "ml_predictor_r2": 0.9986,
+  "models": [
+    {
+      "tier": -1,
+      "key": "random",
+      "name_en": "Random Baseline",
+      "name_fr": "Baseline Aleatoire",
+      "avg_survival_pct": 34.6,
+      "avg_credits": 1033,
+      "win_rate_pct": 2.8,
+      "per_level": {
+        "level1_makepe": 44.4,
+        "level2_ndogpassi": 33.0,
+        "level3_bonaberi": 26.4
+      }
+    },
+    {
+      "tier": 0,
+      "key": "tier0",
+      "name_en": "Tier 0: Greedy Baseline",
+      "name_fr": "Tier 0 : Baseline Glouton",
+      "avg_survival_pct": 51.8,
+      "avg_credits": 1533,
+      "win_rate_pct": 33.3,
+      "per_level": {
+        "level1_makepe": 72.2,
+        "level2_ndogpassi": 50.0,
+        "level3_bonaberi": 33.3
+      }
+    },
+    {
+      "tier": 1,
+      "key": "tier1",
+      "name_en": "Tier 1: Risk-Weighted A*",
+      "name_fr": "Tier 1 : A* Pondere Risque",
+      "avg_survival_pct": 60.9,
+      "avg_credits": 2167,
+      "win_rate_pct": 33.3,
+      "per_level": {
+        "level1_makepe": 77.8,
+        "level2_ndogpassi": 58.3,
+        "level3_bonaberi": 46.7
+      }
+    },
+    {
+      "tier": 2,
+      "key": "tier2",
+      "name_en": "Tier 2: Predictive ML + Multi-Agent",
+      "name_fr": "Tier 2 : ML Predictif + Multi-Agents",
+      "avg_survival_pct": 68.3,
+      "avg_credits": 2167,
+      "win_rate_pct": 33.3,
+      "per_level": {
+        "level1_makepe": 100.0,
+        "level2_ndogpassi": 58.3,
+        "level3_bonaberi": 46.7
+      }
+    }
+  ]
+}

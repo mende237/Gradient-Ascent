@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+
+  <rect width="128" height="128" fill="#3c4d63"/>
+  <rect x="12" y="0" width="104" height="128" fill="#1e293b"/>
+  <rect x="0" y="12" width="128" height="104" fill="#1e293b"/>
+  <!-- Corner sidewalk radii -->
+  <rect x="0" y="0" width="14" height="14" fill="#52657d"/>
+  <rect x="114" y="0" width="14" height="14" fill="#52657d"/>
+  <rect x="0" y="114" width="14" height="14" fill="#52657d"/>
+  <rect x="114" y="114" width="14" height="14" fill="#52657d"/>
+  <!-- Crosswalk stripes -->
+  <rect x="26" y="8" width="10" height="14" rx="1" fill="#cbd5e1" opacity="0.45"/>
+  <rect x="48" y="8" width="10" height="14" rx="1" fill="#cbd5e1" opacity="0.45"/>
+  <rect x="70" y="8" width="10" height="14" rx="1" fill="#cbd5e1" opacity="0.45"/>
+  <rect x="92" y="8" width="10" height="14" rx="1" fill="#cbd5e1" opacity="0.45"/>
+  <rect x="26" y="106" width="10" height="14" rx="1" fill="#cbd5e1" opacity="0.45"/>
+  <rect x="48" y="106" width="10" height="14" rx="1" fill="#cbd5e1" opacity="0.45"/>
+  <rect x="70" y="106" width="10" height="14" rx="1" fill="#cbd5e1" opacity="0.45"/>
+  <rect x="92" y="106" width="10" height="14" rx="1" fill="#cbd5e1" opacity="0.45"/>
+  <circle cx="64" cy="64" r="6" fill="#334155"/>
+
+</svg>

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+
+  <rect width="128" height="128" fill="#3c4d63"/>
+  <!-- Sidewalk curbs -->
+  <rect x="0" y="12" width="128" height="104" fill="#1e293b"/>
+  <rect x="0" y="10" width="128" height="6" fill="#52657d"/>
+  <rect x="0" y="112" width="128" height="6" fill="#52657d"/>
+  <!-- Lane edge lines -->
+  <line x1="0" y1="22" x2="128" y2="22" stroke="#64748b" stroke-width="2" opacity="0.5"/>
+  <line x1="0" y1="106" x2="128" y2="106" stroke="#64748b" stroke-width="2" opacity="0.5"/>
+  <!-- Warm dashed centerline -->
+  <rect x="10" y="61" width="24" height="6" rx="2" fill="#eab308" opacity="0.85"/>
+  <rect x="52" y="61" width="24" height="6" rx="2" fill="#eab308" opacity="0.85"/>
+  <rect x="94" y="61" width="24" height="6" rx="2" fill="#eab308" opacity="0.85"/>
+
+</svg>

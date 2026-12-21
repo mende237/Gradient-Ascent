@@ -1,0 +1,61 @@
+{
+  "game": {
+    "title": "Wouri Shield",
+    "grid_cols": 12,
+    "grid_rows": 12,
+    "base_action_points": 3,
+    "base_boat_count": 1,
+    "base_boat_capacity": 4,
+    "boat_moves_per_turn": 3
+  },
+  "flood_physics": {
+    "critical_water_level": 1.0,
+    "deep_water_threshold": 0.65,
+    "shallow_water_threshold": 0.25,
+    "flow_rate": 0.24,
+    "clogged_drain_surge": 0.11,
+    "clogged_drain_neighbor_surge": 0.045,
+    "clear_drain_reduction": 0.22,
+    "clear_drain_neighbor_reduction": 0.09,
+    "dike_duration_turns": 4,
+    "dike_inflow_multiplier": 0.20,
+    "dike_rain_multiplier": 0.55,
+    "max_water_for_dike": 0.65,
+    "clear_drain_instant_drop": 0.25
+  },
+  "economy": {
+    "credits_per_resident": 100,
+    "credits_per_clinic_resident": 200,
+    "level_clear_bonus": 300,
+    "starting_credits": 0
+  },
+  "upgrades": {
+    "ai_tier_1": {
+      "cost": 600,
+      "tier": 1
+    },
+    "ai_tier_2": {
+      "cost": 1200,
+      "tier": 2
+    },
+    "extra_boat": {
+      "cost": 500,
+      "max_level": 2
+    },
+    "boat_capacity": {
+      "cost": 400,
+      "increment": 2,
+      "max_level": 2
+    },
+    "extra_ap": {
+      "cost": 500,
+      "increment": 1,
+      "max_level": 2
+    }
+  },
+  "levels": [
+    "level1_makepe.json",
+    "level2_ndogpassi.json",
+    "level3_bonaberi.json"
+  ]
+}

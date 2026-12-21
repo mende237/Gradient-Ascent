@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+
+  <!-- Subtle water wake behind stern -->
+  <path d="M 42 104 L 28 124 M 86 104 L 100 124" stroke="#bae6fd" stroke-width="4" stroke-linecap="round" opacity="0.65"/>
+  <path d="M 52 110 L 46 124 M 76 110 L 82 124" stroke="#e0f2fe" stroke-width="3" stroke-linecap="round" opacity="0.5"/>
+  <!-- Drop shadow -->
+  <ellipse cx="67" cy="64" rx="34" ry="48" fill="#082032" opacity="0.45"/>
+  <!-- Inflatable orange zodiac hull -->
+  <path d="M 64 10 C 86 14 98 34 98 56 L 96 96 C 96 106 86 112 76 112 L 52 112 C 42 112 32 106 32 96 L 30 56 C 30 34 42 14 64 10 Z"
+        fill="#f97316" stroke="#431407" stroke-width="4.5"/>
+  <!-- Highlight along left pontoon -->
+  <path d="M 40 52 C 40 36 48 24 60 19" fill="none" stroke="#fdba74" stroke-width="4" stroke-linecap="round" opacity="0.8"/>
+  <!-- Inner deck -->
+  <path d="M 64 24 C 78 27 84 40 84 56 L 84 94 L 44 94 L 44 56 C 44 40 50 27 64 24 Z"
+        fill="#f8fafc" stroke="#334155" stroke-width="3"/>
+  <!-- Benches -->
+  <rect x="47" y="49" width="34" height="10" rx="3" fill="#b45309" stroke="#451a03" stroke-width="2"/>
+  <rect x="47" y="75" width="34" height="10" rx="3" fill="#b45309" stroke="#451a03" stroke-width="2"/>
+  <!-- Rescue cross at bow -->
+  <rect x="60" y="30" width="8" height="16" rx="1.5" fill="#dc2626"/>
+  <rect x="56" y="34" width="16" height="8" rx="1.5" fill="#dc2626"/>
+  <!-- Outboard engine -->
+  <rect x="54" y="102" width="20" height="16" rx="4" fill="#334155" stroke="#0f172a" stroke-width="3"/>
+
+</svg>

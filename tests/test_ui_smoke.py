@@ -1,0 +1,74 @@
+"""Headless Pygame UI smoke test verifying all 5 screens, FR/EN toggle, actions & shop flow."""
+
+import os
+import unittest
+
+os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
+os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
+
+import pygame
+
+from wouri_shield.ui.app import WouriShieldApp
+
+
+class TestUISmoke(unittest.TestCase):
+    def test_all_screens_render_and_gameplay_interactions_work(self):
+        app = WouriShieldApp(headless=True)
+        try:
+            # 1. Main menu (EN & FR) + How-To-Play modal
+            app.render_frame()
+            app.campaign.language = "fr"
+            app.render_frame()
+            app.show_howto = True
+            app.render_frame()
+            app.show_howto = False
+            app.campaign.language = "en"
+
+            # 2. District Select
+            app.go_districts()
+            app.render_frame()
+
+            # 3. AI Lab Shop (give credits and unlock Tier 1, Tier 2, +1 Boat)
+            app.campaign.credits = 2500
+            app.go_shop()
+            app.render_frame()
+            app.campaign.unlocked_ai_tiers = [0, 1, 2]
+            app.campaign.equipped_ai_tier = 2
+            app.campaign.extra_boats = 1
+            app.render_frame()
+
+            # 4. Play Level 2 with Tier 2 AI & 2 boats
+            app.start_level(2)
+            app.render_frame()
+
+            # Perform drain clear + dike + override + execute turn
+            app.active_tool = "drain"
+            app._handle_grid_click(6, 6)
+            app.active_tool = "dike"
+            app._handle_grid_click(4, 6)
+            app.render_frame()
+            app._execute_turn()
+            app.render_frame()
+
+            # Test live Tier switch during gameplay (demo mode!)
+            app._switch_equipped_ai_live(0)
+            app.render_frame()
+            app._switch_equipped_ai_live(2)
+            app.render_frame()
+
+            # Run level to completion -> automatically switches to Results screen
+            while app.mode == "play" and app.game and not app.game.finished:
+                app._execute_turn()
+            self.assertEqual(app.mode, "results")
+            self.assertIsNotNone(app.last_summary)
+            app.render_frame()
+
+            # 5. Direct Benchmark View (from Main Menu)
+            app.go_benchmark_view()
+            app.render_frame()
+        finally:
+            pygame.quit()
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+
+  <defs>
+    <linearGradient id="sgrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f5c87"/>
+      <stop offset="100%" stop-color="#0b4366"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" fill="url(#sgrad)"/>
+  <!-- Concrete Wouri riverbank quay along top edge -->
+  <rect x="0" y="0" width="128" height="28" fill="#475569"/>
+  <rect x="0" y="24" width="128" height="8" fill="#334155"/>
+  <line x1="0" y1="22" x2="128" y2="22" stroke="#94a3b8" stroke-width="2" opacity="0.55"/>
+  <!-- Quay bollards -->
+  <circle cx="24" cy="12" r="5" fill="#cbd5e1"/>
+  <circle cx="104" cy="12" r="5" fill="#cbd5e1"/>
+  <!-- Shoreline foam ripples -->
+  <path d="M 4 40 Q 28 34 52 40 T 100 40 T 126 40" fill="none" stroke="#bae6fd" stroke-width="3" stroke-linecap="round" opacity="0.55"/>
+  <path d="M 16 74 Q 44 66 72 74 T 118 74" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" opacity="0.32"/>
+  <path d="M 10 106 Q 36 98 62 106 T 112 106" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" opacity="0.28"/>
+
+</svg>

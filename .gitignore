@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Logs & temporary outputs
+logs/
+*.log
+*.tmp
+
+# Raw downloaded archives (curated CC0 assets live in assets/audio, assets/images, assets/svg)
+assets/raw/
+
+# Cached trained ML artifacts (re-generated automatically in <2s if absent)
+*.joblib
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

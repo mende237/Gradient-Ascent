@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+
+  <rect width="128" height="128" fill="#234538"/>
+  <rect x="4" y="4" width="120" height="120" rx="8" fill="#295242"/>
+  <!-- Palm tree 1 shadow & canopy -->
+  <circle cx="42" cy="46" r="22" fill="#132920" opacity="0.45"/>
+  <g transform="translate(38,40)">
+    <ellipse cx="0" cy="-14" rx="6" ry="15" fill="#228b5a"/>
+    <ellipse cx="0" cy="14" rx="6" ry="15" fill="#1d7a4e"/>
+    <ellipse cx="-14" cy="0" rx="15" ry="6" fill="#1e8052"/>
+    <ellipse cx="14" cy="0" rx="15" ry="6" fill="#2ea069"/>
+    <ellipse cx="-10" cy="-10" rx="12" ry="5" transform="rotate(45 -10 -10)" fill="#34b375"/>
+    <ellipse cx="10" cy="10" rx="12" ry="5" transform="rotate(45 10 10)" fill="#1c7349"/>
+    <ellipse cx="10" cy="-10" rx="12" ry="5" transform="rotate(-45 10 -10)" fill="#3bc482"/>
+    <ellipse cx="-10" cy="10" rx="12" ry="5" transform="rotate(-45 -10 10)" fill="#228b5a"/>
+    <circle cx="0" cy="0" r="5" fill="#7c4a26"/>
+  </g>
+  <!-- Palm tree 2 shadow & canopy -->
+  <circle cx="94" cy="92" r="18" fill="#132920" opacity="0.45"/>
+  <g transform="translate(90,87)">
+    <ellipse cx="0" cy="-11" rx="5" ry="12" fill="#2ea069"/>
+    <ellipse cx="0" cy="11" rx="5" ry="12" fill="#1c7349"/>
+    <ellipse cx="-11" cy="0" rx="12" ry="5" fill="#228b5a"/>
+    <ellipse cx="11" cy="0" rx="12" ry="5" fill="#34b375"/>
+    <circle cx="0" cy="0" r="4" fill="#7c4a26"/>
+  </g>
+  <!-- Small tropical shrub -->
+  <circle cx="92" cy="34" r="10" fill="#1c6e47" opacity="0.8"/>
+  <circle cx="89" cy="31" r="6" fill="#34b375" opacity="0.7"/>
+
+</svg>
