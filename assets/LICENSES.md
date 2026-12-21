@@ -17,6 +17,7 @@ Tous les assets tiers utilisés dans ce projet sont sous licence **CC0 1.0 Unive
 | Fichier(s) | Pack / Auteur | Source | Licence |
 | :--- | :--- | :--- | :--- |
 | `click.wav`, `select.wav`, `confirm.wav`, `build_dike.wav`, `clear_drain.wav`, `override.wav`, `turn_end.wav`, `alert.wav`, `upgrade.wav`, `victory.wav`, `defeat.wav` | **Kenney — Interface Sounds** (miroir WAV par Calinou) | https://kenney.nl/assets/interface-sounds & https://github.com/Calinou/kenney-interface-sounds | CC0 1.0 Universal |
+| `casualty.wav` | **Effet sonore d'urgence / submersion** synthétisé par script Python/NumPy (`tools/build_casualty_sfx.py`) par *Gradient Ascent* | Projet local | CC0 / Projet Gradient Ascent |
 
 ## Images, Badges PNG & Vecteurs SVG (`assets/images/`, `assets/svg/`)
 

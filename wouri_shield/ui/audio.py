@@ -37,6 +37,7 @@ class AudioManager:
             "override",
             "turn_end",
             "alert",
+            "casualty",
             "upgrade",
             "victory",
             "defeat",
@@ -46,7 +47,7 @@ class AudioManager:
             if p.exists():
                 try:
                     snd = pygame.mixer.Sound(str(p))
-                    snd.set_volume(0.45)
+                    snd.set_volume(0.68 if name == "casualty" else 0.45)
                     self.sfx[name] = snd
                 except Exception:
                     pass

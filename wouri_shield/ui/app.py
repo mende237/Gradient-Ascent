@@ -412,7 +412,8 @@ class WouriShieldApp:
         self.selected_boat_id = None
 
         if res["lost"] > 0:
-            self.audio.play_sfx("alert")
+            self.audio.play_sfx("casualty")
+            self.water_fx.trigger_casualties(res.get("lost_details", []))
             self._toast(self._t("toast_drowned", n=res["lost"]), ACCENT_RED, 3.2)
         elif self.game.rescued_total > prev_saved:
             self.audio.play_sfx("confirm")
@@ -848,7 +849,8 @@ class WouriShieldApp:
         # LARGE 16x11 PANORAMIC DOUALA MAP (864 x 594 px!)
         # ------------------------------------------------------------------
         TILE = self.TILE_SIZE
-        gx0, gy0 = self.GRID_X0, self.GRID_Y0
+        shx, shy = self.water_fx.get_shake_offset()
+        gx0, gy0 = self.GRID_X0 + shx, self.GRID_Y0 + shy
         grid_w, grid_h = grid.width * TILE, grid.height * TILE
         _draw_panel(self.screen, (gx0 - 4, gy0 - 4, grid_w + 8, grid_h + 8), bg=(8, 16, 28), border=PANEL_BORDER, radius=10)
 
@@ -1054,9 +1056,12 @@ class WouriShieldApp:
                 ct = self.fonts["tiny"].render(f"{boat.passengers}/{boat.capacity}", True, cnt_col)
                 self.screen.blit(ct, (bx_badge + 40 - ct.get_width() // 2, by_badge + 3))
 
-        # Bottom Map Footer Strip (y=666..710): Contextual Inspector OR 4-Stage Water Depth Legend + Layer Toggles!
-        bar_y = gy0 + grid_h + 10
-        _draw_panel(self.screen, (gx0 - 4, bar_y, grid_w + 8, 42), bg=PANEL_BG, border=PANEL_BORDER, radius=10, border_w=1)
+        # Pass 5: Dramatic Casualty Shockwaves, Splash Bursts & Floating "-N LOST!" Popups ON TOP
+        self.water_fx.draw_casualty_effects(self.screen, gx0, gy0, self.fonts["small_b"], lang=self.lang)
+
+        # Bottom Map Footer Strip (anchored cleanly at unshaken GRID_X0/GRID_Y0)
+        bar_y = self.GRID_Y0 + grid_h + 10
+        _draw_panel(self.screen, (self.GRID_X0 - 4, bar_y, grid_w + 8, 42), bg=PANEL_BG, border=PANEL_BORDER, radius=10, border_w=1)
 
         if self.hover_tile is not None:
             ht = grid.get(*self.hover_tile)

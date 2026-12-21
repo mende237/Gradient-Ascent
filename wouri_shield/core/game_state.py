@@ -269,7 +269,7 @@ class GameState:
     def execute_turn(self) -> Dict[str, Any]:
         """Execute AI/overridden boat movements, then advance flood physics."""
         if self.finished:
-            return {"finished": True, "lost": 0, "lost_coords": [], "boat_trails": {}}
+            return {"finished": True, "lost": 0, "lost_coords": [], "lost_details": [], "boat_trails": {}}
 
         self.last_events = []
         if self.current_plan is None and self.ai_agent is not None:
@@ -310,6 +310,7 @@ class GameState:
             "finished": self.finished,
             "lost": lost_now,
             "lost_coords": lost_coords,
+            "lost_details": list(self.grid.last_lost_details),
             "events": list(self.last_events),
             "boat_trails": boat_trails,
         }

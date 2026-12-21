@@ -57,6 +57,7 @@ class FloodGrid:
         self.turn = 0
         self.last_rain_intensity = float(level_cfg["rain_rate"])
         self.last_tide_level = 0.0
+        self.last_lost_details: List[Tuple[int, int, int]] = []
 
     @classmethod
     def from_level_config(
@@ -363,6 +364,7 @@ class FloodGrid:
         canal_min = float(p.get("canal_min_water", 0.36))
         lost_total = 0
         lost_coords: List[Coord] = []
+        lost_details: List[Tuple[int, int, int]] = []
         for y in range(self.height):
             for x in range(self.width):
                 t = self.tiles[y][x]
@@ -381,11 +383,14 @@ class FloodGrid:
                     t.dike_turns -= 1
 
                 if t.residents > 0 and not t.is_shelter and t.water >= crit:
-                    lost_total += t.residents
-                    t.casualties += t.residents
+                    cnt = t.residents
+                    lost_total += cnt
+                    t.casualties += cnt
                     t.residents = 0
                     lost_coords.append((x, y))
+                    lost_details.append((x, y, cnt))
 
+        self.last_lost_details = lost_details
         return lost_total, lost_coords
 
     def can_place_dike(self, x: int, y: int) -> bool:

@@ -41,6 +41,17 @@ class WaterFX:
         # Boat wake rings: [px, py, radius, max_radius]
         self._wakes: List[List[float]] = []
         self._wake_timer = 0.0
+
+        # Dramatic casualty/drowning FX: shockwave rings, burst particles, floating popups, shake & red flash
+        # shockwave: [px, py, age, duration, max_radius]
+        self._casualty_rings: List[List[float]] = []
+        # particle: [px, py, vx, vy, age, duration, color_idx]
+        self._casualty_particles: List[List[float]] = []
+        # popup: [px, py, count, age, duration]
+        self._casualty_popups: List[List[float]] = []
+        self._shake_timer = 0.0
+        self._flash_timer = 0.0
+
         self._init_rain(85)
 
     def _init_rain(self, count: int) -> None:
@@ -61,6 +72,11 @@ class WaterFX:
         self._boat_visual_pos = {b.boat_id: (float(b.x), float(b.y)) for b in boats}
         self._ripples.clear()
         self._wakes.clear()
+        self._casualty_rings.clear()
+        self._casualty_particles.clear()
+        self._casualty_popups.clear()
+        self._shake_timer = 0.0
+        self._flash_timer = 0.0
         rain_rate = float(grid.level_cfg.get("rain_rate", 0.06))
         drop_count = int(60 + min(95, rain_rate * 950))
         self._init_rain(drop_count)
@@ -70,6 +86,44 @@ class WaterFX:
             if len(path) >= 2:
                 self._boat_trails[bid] = list(path)
                 self._boat_progress[bid] = 0.0
+
+    def trigger_casualties(self, lost_details: List[Tuple[int, int, int]]) -> None:
+        """Spawn shockwave rings, splash burst particles, floating -N popup, shake & flash on drowning."""
+        if not lost_details:
+            return
+        self._shake_timer = 0.38
+        self._flash_timer = 0.65
+        for gx, gy, count in lost_details:
+            px = (gx + 0.5) * self.tile_size
+            py = (gy + 0.5) * self.tile_size
+            # Two staggered crimson shockwaves radiating from the submerged house
+            self._casualty_rings.append([px, py, 0.0, 1.35, self.tile_size * 1.45])
+            self._casualty_rings.append([px, py, -0.18, 1.35, self.tile_size * 1.15])
+            # Floating "-N" casualty callout
+            self._casualty_popups.append([px, py - 10.0, float(count), 0.0, 2.0])
+            # Burst of crimson alert + white water-splash droplets
+            for i in range(16):
+                ang = (2.0 * math.pi * i / 16.0) + self._rng.uniform(-0.18, 0.18)
+                spd = self._rng.uniform(42.0, 108.0)
+                col_idx = 0 if i % 3 != 0 else 1  # 0 = crimson, 1 = splash foam white/cyan
+                self._casualty_particles.append([
+                    px,
+                    py,
+                    math.cos(ang) * spd,
+                    math.sin(ang) * spd - 14.0,
+                    0.0,
+                    self._rng.uniform(0.55, 0.95),
+                    float(col_idx),
+                ])
+
+    def get_shake_offset(self) -> Tuple[int, int]:
+        """Return subtle decaying camera shake (dx, dy) during a casualty impact."""
+        if self._shake_timer <= 0.0:
+            return 0, 0
+        mag = 5.0 * (self._shake_timer / 0.38)
+        dx = int(round(math.sin(self.time * 62.0) * mag))
+        dy = int(round(math.cos(self.time * 54.0) * mag))
+        return dx, dy
 
     def update(self, dt: float, grid: FloodGrid, boats: List[Boat]) -> None:
         dt = min(dt, 0.05)
@@ -140,6 +194,35 @@ class WaterFX:
                 drop[1] = self._rng.uniform(-40, -5)
 
         self._ripples = [[rp[0], rp[1], rp[2] + dt * 18.0, rp[3]] for rp in self._ripples if rp[2] + dt * 18.0 < rp[3]]
+
+        # 4. Update casualty shockwaves, splash burst particles, floating popups & screen flash/shake
+        if self._shake_timer > 0.0:
+            self._shake_timer = max(0.0, self._shake_timer - dt)
+        if self._flash_timer > 0.0:
+            self._flash_timer = max(0.0, self._flash_timer - dt)
+
+        self._casualty_rings = [
+            [r[0], r[1], r[2] + dt, r[3], r[4]]
+            for r in self._casualty_rings
+            if r[2] + dt < r[3]
+        ]
+        alive_p = []
+        for p in self._casualty_particles:
+            age = p[4] + dt
+            if age < p[5]:
+                drag = max(0.0, 1.0 - dt * 2.8)
+                p[0] += p[2] * dt
+                p[1] += p[3] * dt
+                p[2] *= drag
+                p[3] = p[3] * drag + 45.0 * dt  # subtle gravity arc
+                p[4] = age
+                alive_p.append(p)
+        self._casualty_particles = alive_p
+        self._casualty_popups = [
+            [pop[0], pop[1] - dt * 22.0, pop[2], pop[3] + dt, pop[4]]
+            for pop in self._casualty_popups
+            if pop[3] + dt < pop[4]
+        ]
 
     def get_boat_screen_pos(self, boat: Boat, gx0: int, gy0: int) -> Tuple[float, float]:
         vx, vy = self._boat_visual_pos.get(boat.boat_id, (float(boat.x), float(boat.y)))
@@ -309,6 +392,66 @@ class WaterFX:
 
         screen.blit(surf, (gx0, gy0))
 
+    def draw_casualty_effects(
+        self,
+        screen: pygame.Surface,
+        gx0: int,
+        gy0: int,
+        font: pygame.font.Font,
+        lang: str = "en",
+    ) -> None:
+        """Render crimson drowning shockwaves, splash bursts, floating -N popups & warning flash."""
+        if not (self._casualty_rings or self._casualty_particles or self._casualty_popups or self._flash_timer > 0.0):
+            return
+
+        surf = self._fx_surf
+        surf.fill((0, 0, 0, 0))
+
+        # 1. Brief translucent crimson edge vignette flash around the flooded map
+        if self._flash_timer > 0.0:
+            fa = int(95 * (self._flash_timer / 0.65))
+            pygame.draw.rect(surf, (220, 38, 38, fa), (0, 0, self.width, self.height), width=10, border_radius=8)
+            pygame.draw.rect(surf, (185, 28, 28, fa // 3), (0, 0, self.width, self.height))
+
+        # 2. Expanding crimson shockwave rings
+        for px, py, age, dur, max_r in self._casualty_rings:
+            if age < 0.0:
+                continue
+            u = min(1.0, age / dur)
+            ease = 1.0 - (1.0 - u) ** 2
+            rad = max(4, int(8 + ease * max_r))
+            alpha = int(230 * (1.0 - u))
+            width = max(2, int(6 * (1.0 - u * 0.7)))
+            pygame.draw.circle(surf, (239, 68, 68, alpha), (int(px), int(py)), rad, width)
+            pygame.draw.circle(surf, (254, 202, 202, alpha // 2), (int(px), int(py)), max(2, rad - 3), 2)
+
+        # 3. Splash & danger droplets
+        for px, py, _, _, age, dur, col_idx in self._casualty_particles:
+            u = min(1.0, age / dur)
+            alpha = int(235 * (1.0 - u))
+            rad = max(2, int(4.5 * (1.0 - u * 0.5)))
+            col = (248, 113, 113, alpha) if col_idx == 0 else (224, 242, 254, alpha)
+            pygame.draw.circle(surf, col, (int(px), int(py)), rad)
+
+        # 4. Floating animated "-N MORTS!" / "-N LOST!" callout banners
+        label_word = "MORTS !" if lang == "fr" else "LOST!"
+        for px, py, count, age, dur in self._casualty_popups:
+            u = min(1.0, age / dur)
+            alpha = 255 if u < 0.65 else int(255 * (1.0 - (u - 0.65) / 0.35))
+            txt_str = f"-{int(count)} {label_word}"
+            txt = font.render(txt_str, True, (255, 255, 255))
+            bw, bh = txt.get_width() + 16, txt.get_height() + 8
+            bx = max(4, min(self.width - bw - 4, int(px - bw / 2)))
+            by = max(4, min(self.height - bh - 4, int(py - bh / 2)))
+            pill = pygame.Surface((bw, bh), pygame.SRCALPHA)
+            pygame.draw.rect(pill, (153, 27, 27, min(240, alpha)), (0, 0, bw, bh), border_radius=8)
+            pygame.draw.rect(pill, (254, 202, 202, alpha), (0, 0, bw, bh), width=2, border_radius=8)
+            txt.set_alpha(alpha)
+            pill.blit(txt, (8, 4))
+            surf.blit(pill, (bx, by))
+
+        screen.blit(surf, (gx0, gy0))
+
     def draw_building_submersion(self, screen: pygame.Surface, gx0: int, gy0: int, grid: FloodGrid) -> None:
         """Render rising floodwater physically lapping UP building walls + vertical micro depth gauges."""
         surf = self._submerge_surf
@@ -369,6 +512,66 @@ class WaterFX:
 
         screen.blit(surf, (gx0, gy0))
 
+    def draw_casualty_effects(
+        self,
+        screen: pygame.Surface,
+        gx0: int,
+        gy0: int,
+        font: pygame.font.Font,
+        lang: str = "en",
+    ) -> None:
+        """Render crimson drowning shockwaves, splash bursts, floating -N popups & warning flash."""
+        if not (self._casualty_rings or self._casualty_particles or self._casualty_popups or self._flash_timer > 0.0):
+            return
+
+        surf = self._fx_surf
+        surf.fill((0, 0, 0, 0))
+
+        # 1. Brief translucent crimson edge vignette flash around the flooded map
+        if self._flash_timer > 0.0:
+            fa = int(95 * (self._flash_timer / 0.65))
+            pygame.draw.rect(surf, (220, 38, 38, fa), (0, 0, self.width, self.height), width=10, border_radius=8)
+            pygame.draw.rect(surf, (185, 28, 28, fa // 3), (0, 0, self.width, self.height))
+
+        # 2. Expanding crimson shockwave rings
+        for px, py, age, dur, max_r in self._casualty_rings:
+            if age < 0.0:
+                continue
+            u = min(1.0, age / dur)
+            ease = 1.0 - (1.0 - u) ** 2
+            rad = max(4, int(8 + ease * max_r))
+            alpha = int(230 * (1.0 - u))
+            width = max(2, int(6 * (1.0 - u * 0.7)))
+            pygame.draw.circle(surf, (239, 68, 68, alpha), (int(px), int(py)), rad, width)
+            pygame.draw.circle(surf, (254, 202, 202, alpha // 2), (int(px), int(py)), max(2, rad - 3), 2)
+
+        # 3. Splash & danger droplets
+        for px, py, _, _, age, dur, col_idx in self._casualty_particles:
+            u = min(1.0, age / dur)
+            alpha = int(235 * (1.0 - u))
+            rad = max(2, int(4.5 * (1.0 - u * 0.5)))
+            col = (248, 113, 113, alpha) if col_idx == 0 else (224, 242, 254, alpha)
+            pygame.draw.circle(surf, col, (int(px), int(py)), rad)
+
+        # 4. Floating animated "-N MORTS!" / "-N LOST!" callout banners
+        label_word = "MORTS !" if lang == "fr" else "LOST!"
+        for px, py, count, age, dur in self._casualty_popups:
+            u = min(1.0, age / dur)
+            alpha = 255 if u < 0.65 else int(255 * (1.0 - (u - 0.65) / 0.35))
+            txt_str = f"-{int(count)} {label_word}"
+            txt = font.render(txt_str, True, (255, 255, 255))
+            bw, bh = txt.get_width() + 16, txt.get_height() + 8
+            bx = max(4, min(self.width - bw - 4, int(px - bw / 2)))
+            by = max(4, min(self.height - bh - 4, int(py - bh / 2)))
+            pill = pygame.Surface((bw, bh), pygame.SRCALPHA)
+            pygame.draw.rect(pill, (153, 27, 27, min(240, alpha)), (0, 0, bw, bh), border_radius=8)
+            pygame.draw.rect(pill, (254, 202, 202, alpha), (0, 0, bw, bh), width=2, border_radius=8)
+            txt.set_alpha(alpha)
+            pill.blit(txt, (8, 4))
+            surf.blit(pill, (bx, by))
+
+        screen.blit(surf, (gx0, gy0))
+
     def draw_wakes_and_rain(self, screen: pygame.Surface, gx0: int, gy0: int) -> None:
         """Draw boat wake ripples, water raindrop impact rings, and tropical rain streaks."""
         surf = self._fx_surf
@@ -388,5 +591,65 @@ class WaterFX:
             x1, y1 = int(rx), int(ry)
             x2, y2 = int(rx - length * 0.26), int(ry + length)
             pygame.draw.line(surf, (186, 230, 253, 50), (x1, y1), (x2, y2), 1)
+
+        screen.blit(surf, (gx0, gy0))
+
+    def draw_casualty_effects(
+        self,
+        screen: pygame.Surface,
+        gx0: int,
+        gy0: int,
+        font: pygame.font.Font,
+        lang: str = "en",
+    ) -> None:
+        """Render crimson drowning shockwaves, splash bursts, floating -N popups & warning flash."""
+        if not (self._casualty_rings or self._casualty_particles or self._casualty_popups or self._flash_timer > 0.0):
+            return
+
+        surf = self._fx_surf
+        surf.fill((0, 0, 0, 0))
+
+        # 1. Brief translucent crimson edge vignette flash around the flooded map
+        if self._flash_timer > 0.0:
+            fa = int(95 * (self._flash_timer / 0.65))
+            pygame.draw.rect(surf, (220, 38, 38, fa), (0, 0, self.width, self.height), width=10, border_radius=8)
+            pygame.draw.rect(surf, (185, 28, 28, fa // 3), (0, 0, self.width, self.height))
+
+        # 2. Expanding crimson shockwave rings
+        for px, py, age, dur, max_r in self._casualty_rings:
+            if age < 0.0:
+                continue
+            u = min(1.0, age / dur)
+            ease = 1.0 - (1.0 - u) ** 2
+            rad = max(4, int(8 + ease * max_r))
+            alpha = int(230 * (1.0 - u))
+            width = max(2, int(6 * (1.0 - u * 0.7)))
+            pygame.draw.circle(surf, (239, 68, 68, alpha), (int(px), int(py)), rad, width)
+            pygame.draw.circle(surf, (254, 202, 202, alpha // 2), (int(px), int(py)), max(2, rad - 3), 2)
+
+        # 3. Splash & danger droplets
+        for px, py, _, _, age, dur, col_idx in self._casualty_particles:
+            u = min(1.0, age / dur)
+            alpha = int(235 * (1.0 - u))
+            rad = max(2, int(4.5 * (1.0 - u * 0.5)))
+            col = (248, 113, 113, alpha) if col_idx == 0 else (224, 242, 254, alpha)
+            pygame.draw.circle(surf, col, (int(px), int(py)), rad)
+
+        # 4. Floating animated "-N MORTS!" / "-N LOST!" callout banners
+        label_word = "MORTS !" if lang == "fr" else "LOST!"
+        for px, py, count, age, dur in self._casualty_popups:
+            u = min(1.0, age / dur)
+            alpha = 255 if u < 0.65 else int(255 * (1.0 - (u - 0.65) / 0.35))
+            txt_str = f"-{int(count)} {label_word}"
+            txt = font.render(txt_str, True, (255, 255, 255))
+            bw, bh = txt.get_width() + 16, txt.get_height() + 8
+            bx = max(4, min(self.width - bw - 4, int(px - bw / 2)))
+            by = max(4, min(self.height - bh - 4, int(py - bh / 2)))
+            pill = pygame.Surface((bw, bh), pygame.SRCALPHA)
+            pygame.draw.rect(pill, (153, 27, 27, min(240, alpha)), (0, 0, bw, bh), border_radius=8)
+            pygame.draw.rect(pill, (254, 202, 202, alpha), (0, 0, bw, bh), width=2, border_radius=8)
+            txt.set_alpha(alpha)
+            pill.blit(txt, (8, 4))
+            surf.blit(pill, (bx, by))
 
         screen.blit(surf, (gx0, gy0))

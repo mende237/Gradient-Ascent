@@ -90,6 +90,25 @@ class TestUISmoke(unittest.TestCase):
         finally:
             pygame.quit()
 
+    def test_casualty_fx_triggers_when_residents_drown(self):
+        app = WouriShieldApp(headless=True)
+        try:
+            app.start_level(2)
+            # Push clinic (6, 6) above lethal 85% threshold and execute turn
+            app.game.grid.get(6, 6).water = 0.90
+            app._execute_turn()
+            self.assertGreater(app.game.lost_residents, 0)
+            self.assertGreater(len(app.water_fx._casualty_rings), 0)
+            self.assertGreater(len(app.water_fx._casualty_particles), 0)
+            self.assertGreater(len(app.water_fx._casualty_popups), 0)
+            self.assertGreater(app.water_fx._flash_timer, 0.0)
+            # Render several animated FX frames cleanly
+            for _ in range(5):
+                app.water_fx.update(0.08, app.game.grid, app.game.boats)
+                app.render_frame()
+        finally:
+            pygame.quit()
+
 
 if __name__ == "__main__":
     unittest.main()
