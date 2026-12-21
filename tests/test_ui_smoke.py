@@ -69,6 +69,28 @@ class TestUISmoke(unittest.TestCase):
         finally:
             pygame.quit()
 
+    def test_auto_flood_timer_advances_and_respects_pause(self):
+        app = WouriShieldApp(headless=True)
+        try:
+            app.start_level(1)
+            self.assertEqual(app.game.turn, 1)
+
+            # While paused, time passing should NOT advance the flood turn
+            app.auto_paused = True
+            for _ in range(20):
+                app.update_realtime(0.5)
+            self.assertEqual(app.game.turn, 1)
+
+            # Unpaused: passing > auto_flood_interval automatically triggers next flood turn
+            app.auto_paused = False
+            app.turn_timer = 1.0
+            app.update_realtime(0.6)
+            self.assertEqual(app.game.turn, 1)
+            app.update_realtime(0.5)
+            self.assertEqual(app.game.turn, 2)
+        finally:
+            pygame.quit()
+
 
 if __name__ == "__main__":
     unittest.main()

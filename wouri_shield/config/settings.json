@@ -6,7 +6,9 @@
     "base_action_points": 3,
     "base_boat_count": 1,
     "base_boat_capacity": 4,
-    "boat_moves_per_turn": 3
+    "boat_moves_per_turn": 3,
+    "auto_flood_enabled_default": true,
+    "auto_flood_interval_sec": 6.5
   },
   "flood_physics": {
     "critical_water_level": 1.0,

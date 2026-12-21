@@ -161,6 +161,12 @@ class WouriShieldApp:
         self.show_elevation = False
         self.hover_tile: Optional[Coord] = None
 
+        # Auto-Flood real-time pressure timer (pausable via [P] or Pause button)
+        self.auto_flood_interval = float(self.settings["game"].get("auto_flood_interval_sec", 6.5))
+        self.auto_flood_enabled = bool(self.settings["game"].get("auto_flood_enabled_default", True))
+        self.auto_paused = False
+        self.turn_timer = self.auto_flood_interval
+
         # Transient feedback toast
         self.toast_text = ""
         self.toast_color = ACCENT_CYAN
@@ -310,6 +316,8 @@ class WouriShieldApp:
         )
         self.active_tool = "drain"
         self.selected_boat_id = None
+        self.auto_paused = False
+        self.turn_timer = self.auto_flood_interval
         self.water_fx.reset(self.game.grid, self.game.boats)
         self.mode = "play"
         music_file = self.game.level_cfg.get("music", "music_gameplay.ogg")
@@ -334,6 +342,7 @@ class WouriShieldApp:
         if self.game is None or self.game.finished:
             return
         self.audio.play_sfx("turn_end")
+        self.turn_timer = self.auto_flood_interval
         prev_saved = self.game.rescued_total
         res = self.game.execute_turn()
         self.water_fx.trigger_boat_trails(res.get("boat_trails", {}))
@@ -1000,15 +1009,56 @@ class WouriShieldApp:
                 font_key="small_b",
             )
 
-        # 5. Execute Turn CTA
+        # 5. Execute Turn CTA + Auto-Flood Countdown Bar + Pause/Resume Toggle
+        pause_w = 156
+        exec_w = rw - pause_w - 10
+        exec_r = pygame.Rect(rx, 634, exec_w, 62)
+
+        auto_running = self.auto_flood_enabled and not self.auto_paused
+        exec_label = (
+            self._t("btn_execute_auto", sec=max(0.0, self.turn_timer))
+            if auto_running
+            else self._t("btn_execute")
+        )
+        urgent = auto_running and self.turn_timer <= 1.8
+        exec_bg = (210, 48, 36) if urgent else ACCENT_ORANGE
+        exec_bd = (252, 165, 165) if urgent else (253, 186, 116)
         self._register_btn(
-            (rx, 634, rw, 62),
-            self._t("btn_execute"),
+            exec_r,
+            exec_label,
             self._execute_turn,
-            bg=ACCENT_ORANGE,
-            border=(253, 186, 116),
+            bg=exec_bg,
+            border=exec_bd,
             text_col=(255, 255, 255),
             font_key="h3",
+        )
+
+        # Smooth countdown gauge bar embedded at bottom edge of Execute button
+        if self.auto_flood_enabled:
+            frac = max(0.0, min(1.0, self.turn_timer / max(0.1, self.auto_flood_interval)))
+            bar_bg = pygame.Rect(exec_r.x + 10, exec_r.bottom - 10, exec_r.w - 20, 5)
+            pygame.draw.rect(self.screen, (60, 22, 10), bar_bg, border_radius=3)
+            fill_col = (254, 240, 138) if auto_running else ACCENT_CYAN
+            pygame.draw.rect(self.screen, fill_col, (bar_bg.x, bar_bg.y, int(bar_bg.w * frac), bar_bg.h), border_radius=3)
+
+        def _toggle_pause():
+            self.auto_paused = not self.auto_paused
+            self.audio.play_sfx("select")
+            self._toast(
+                self._t("paused_sub") if self.auto_paused else self._t("auto_sub"),
+                ACCENT_CYAN if self.auto_paused else ACCENT_AMBER,
+                1.6,
+            )
+
+        self._register_btn(
+            (rx + exec_w + 10, 634, pause_w, 62),
+            self._t("btn_resume") if self.auto_paused else self._t("btn_pause"),
+            _toggle_pause,
+            bg=(16, 56, 74) if self.auto_paused else PANEL_ALT,
+            border=ACCENT_CYAN if self.auto_paused else ACCENT_AMBER,
+            text_col=ACCENT_CYAN if self.auto_paused else TEXT_MAIN,
+            subtext=self._t("paused_sub") if self.auto_paused else self._t("auto_sub"),
+            font_key="small_b",
         )
 
     def _render_shop(self) -> None:
@@ -1332,12 +1382,20 @@ class WouriShieldApp:
             _draw_panel(self.screen, r, bg=(12, 22, 38), border=self.toast_color, radius=17, alpha=238)
             self.screen.blit(t, (r.x + 17, r.y + 7))
 
+    def update_realtime(self, dt: float) -> None:
+        """Advance continuous water animations and pausable auto-flood countdown timer."""
+        if self.mode == "play" and self.game is not None and not self.game.finished:
+            self.water_fx.update(dt, self.game.grid, self.game.boats)
+            if self.auto_flood_enabled and not self.auto_paused:
+                self.turn_timer -= dt
+                if self.turn_timer <= 0.0:
+                    self._execute_turn()
+
     def render_frame(self) -> None:
         now = time.perf_counter()
         dt = max(0.001, min(0.05, now - self._last_frame_ts))
         self._last_frame_ts = now
-        if self.mode == "play" and self.game is not None:
-            self.water_fx.update(dt, self.game.grid, self.game.boats)
+        self.update_realtime(dt)
 
         self._clickables.clear()
         if self.mode == "menu":
@@ -1381,6 +1439,14 @@ class WouriShieldApp:
                 elif event.key == pygame.K_m:
                     self.show_ml_heatmap = not self.show_ml_heatmap
                 elif event.key == pygame.K_p:
+                    self.auto_paused = not self.auto_paused
+                    self.audio.play_sfx("select")
+                    self._toast(
+                        self._t("paused_sub") if self.auto_paused else self._t("auto_sub"),
+                        ACCENT_CYAN if self.auto_paused else ACCENT_AMBER,
+                        1.6,
+                    )
+                elif event.key == pygame.K_l:
                     self.show_ai_paths = not self.show_ai_paths
                 elif event.key == pygame.K_e:
                     self.show_elevation = not self.show_elevation
