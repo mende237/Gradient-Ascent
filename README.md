@@ -85,7 +85,7 @@ flowchart LR
 
 ## AI Component
 
-> For the complete technical specification of all AI models, hydrological equations, the 13 spatial-hydrological features (with measured feature importances), training dataset statistics, and benchmark diagnostics, see **[`docs/AI_MODELS.md`](docs/AI_MODELS.md)**.
+> For the complete technical specification of all AI models, hydrological equations, the 13 spatial-hydrological features (with measured feature importances), training dataset statistics, and benchmark diagnostics, see **[`docs/AI_MODELS.md`](docs/AI_MODELS.md)** (*Version française : [`docs/AI_MODELS_FR.md`](docs/AI_MODELS_FR.md)*).
 
 ### Techniques & Progression Design
 Instead of fixed `if-else` rules, **AI progression is a core gameplay mechanic**: players start with a weak greedy model and spend earned **Resilience Credits** in the AI Lab to unlock stronger planning and ML models:

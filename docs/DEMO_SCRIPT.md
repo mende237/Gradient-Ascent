@@ -1,5 +1,6 @@
 # Wouri Shield — Script de Présentation & Démo Live (4 min + 6 min Q&A)
 
+> *English version: [`docs/DEMO_SCRIPT_EN.md`](DEMO_SCRIPT_EN.md)*  
 > **Équipe** : **Gradient Ascent** — **Dimitri Tchaheu Tchaheu** & **Ngongbi Laison Chiabi**  
 > **Format** : **4 minutes** de présentation / démo live + **6 minutes** de questions-réponses avec le jury  
 > **Objectif** : Couvrir de manière fluide, vivante et équilibrée les 5 axes attendus (problème local, démo live, composant IA & benchmark, architecture/README/rôles, réutilisation/limites/risques/suite) tout en montrant que **les deux membres maîtrisent le code et l'IA**.

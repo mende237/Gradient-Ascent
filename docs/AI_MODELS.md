@@ -1,5 +1,6 @@
 # Wouri Shield — Complete Technical Guide to AI Models, Data & Evaluation
 
+> *French version: [`docs/AI_MODELS_FR.md`](AI_MODELS_FR.md)*  
 > **Project**: *Wouri Shield — Douala Flood Rescue*  
 > **Team**: **Gradient Ascent** — Dimitri Tchaheu Tchaheu & Ngongbi Laison Chiabi  
 > **Scope**: Complete technical specification of the hydrological environment, training datasets, feature engineering, pathfinding algorithms, machine learning model, multi-agent optimization, explainability layer, and evaluation methodology.
