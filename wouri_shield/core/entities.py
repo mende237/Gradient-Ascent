@@ -20,6 +20,7 @@ class Tile:
     dike_turns: int = 0
     residents: int = 0
     vulnerable: bool = False  # True for clinics/schools (2x credits & higher urgency)
+    casualties: int = 0  # Residents drowned when water >= critical_water_level
 
     @property
     def has_dike(self) -> bool:
@@ -32,6 +33,10 @@ class Tile:
     @property
     def is_estuary(self) -> bool:
         return self.terrain in ("estuary", "shoreline")
+
+    @property
+    def is_canal(self) -> bool:
+        return self.terrain == "canal"
 
     @property
     def is_high_ground(self) -> bool:
@@ -49,6 +54,7 @@ class Tile:
             dike_turns=self.dike_turns,
             residents=self.residents,
             vulnerable=self.vulnerable,
+            casualties=self.casualties,
         )
 
 

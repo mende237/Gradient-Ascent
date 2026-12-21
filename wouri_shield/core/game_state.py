@@ -156,10 +156,24 @@ class GameState:
         tx, ty = target
         if not self.grid.in_bounds(tx, ty):
             return False, "oob"
+        # Boats can only navigate tiles with sufficient water (or dock adjacent to a shelter/resident!)
+        if not self.grid.is_boat_navigable(tx, ty):
+            # Allow clicking a shelter or occupied tile if there is an adjacent navigable water tile
+            t = self.grid.get(tx, ty)
+            if t.is_shelter or t.residents > 0:
+                access = self.grid.rescue_access_tiles(tx, ty)
+                if not access:
+                    return False, "no_water"
+                boat_tmp = next((b for b in self.boats if b.boat_id == boat_id), None)
+                if boat_tmp is None:
+                    return False, "no_boat"
+                target = min(access, key=lambda c: abs(c[0] - boat_tmp.x) + abs(c[1] - boat_tmp.y))
+            else:
+                return False, "no_water"
         boat = next((b for b in self.boats if b.boat_id == boat_id), None)
         if boat is None:
             return False, "no_boat"
-        boat.override_target = (tx, ty)
+        boat.override_target = target
         self.ap -= 1
         self.overrides_used += 1
         self._log(f"TURN {self.turn} ACTION override_boat id={boat_id} target={target} ap_left={self.ap}")
@@ -170,13 +184,16 @@ class GameState:
     # Turn Execution (Phase 3)
     # ------------------------------------------------------------------
     def _try_pickup_and_dropoff(self, boat: Boat) -> Tuple[int, int]:
-        """Board stranded residents or unload at shelter. Returns (picked_up, dropped_off)."""
+        """Board stranded residents (on tile or curb-adjacent) or unload at adjacent high-ground shelter."""
         tile = self.grid.get(boat.x, boat.y)
+        neighbors = self.grid.neighbors4(boat.x, boat.y)
         picked = 0
         dropped = 0
         econ = self.settings["economy"]
 
-        if tile.is_shelter and boat.passengers > 0:
+        # Unload passengers when docked next to (or on) a high-ground Shelter
+        near_shelter = tile.is_shelter or any(nb.is_shelter for nb in neighbors)
+        if near_shelter and boat.passengers > 0:
             dropped = boat.passengers
             self.rescued_standard += boat.passengers_standard
             self.rescued_clinic += boat.passengers_vulnerable
@@ -189,20 +206,28 @@ class GameState:
             boat.passengers_standard = 0
             boat.passengers_vulnerable = 0
 
-        if tile.residents > 0 and boat.free_seats > 0:
-            take = min(tile.residents, boat.free_seats)
-            tile.residents -= take
-            if tile.vulnerable:
-                boat.passengers_vulnerable += take
-            else:
-                boat.passengers_standard += take
-            picked = take
-            self.last_events.append(f"Boat #{boat.boat_id} boarded {take} at ({boat.x},{boat.y})")
+        # Board residents on current tile first, then orthogonally adjacent flooded/curbside tiles
+        candidates = [tile] + sorted(
+            [nb for nb in neighbors if nb.residents > 0],
+            key=lambda n: (-int(n.vulnerable), -n.water, -n.residents),
+        )
+        for src in candidates:
+            if boat.free_seats <= 0:
+                break
+            if src.residents > 0:
+                take = min(src.residents, boat.free_seats)
+                src.residents -= take
+                if src.vulnerable:
+                    boat.passengers_vulnerable += take
+                else:
+                    boat.passengers_standard += take
+                picked += take
+                self.last_events.append(f"Boat #{boat.boat_id} boarded {take} at ({src.x},{src.y})")
 
         return picked, dropped
 
     def _move_boat_along_plan(self, boat: Boat, plan: Optional[BoatPlan]) -> List[Coord]:
-        # Handle pickup/dropoff if already standing on target
+        # Handle pickup/dropoff if already standing on/adjacent to target
         self._try_pickup_and_dropoff(boat)
         traversed: List[Coord] = [boat.pos]
         if plan is None or len(plan.path) <= 1:
@@ -213,8 +238,10 @@ class GameState:
         step_idx = 1
         while step_idx < len(plan.path) and budget > 0:
             nx, ny = plan.path[step_idx]
+            # Strict physical rule: boat CANNOT enter dry ground without enough water!
+            if not self.grid.is_boat_navigable(nx, ny):
+                break
             cost = self.grid.movement_cost(nx, ny)
-            # Always allow at least 1 step if budget == moves_per_turn
             if cost > budget and step_idx > 1:
                 break
             dx, dy = nx - boat.x, ny - boat.y
@@ -228,7 +255,6 @@ class GameState:
             step_idx += 1
 
             picked, dropped = self._try_pickup_and_dropoff(boat)
-            # If boat just became full or reached override target, stop early
             if boat.override_target == (nx, ny):
                 boat.override_target = None
             if picked > 0 and boat.is_full:
@@ -236,7 +262,6 @@ class GameState:
             if dropped > 0 and plan.action_type == "shelter":
                 break
 
-        # Clear override once consumed for the turn
         if boat.override_target is not None and boat.pos == boat.override_target:
             boat.override_target = None
         return traversed

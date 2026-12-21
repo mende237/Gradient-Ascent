@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ..core.entities import AIPlan, BoatPlan, Tile
-from .base import BaseAI, astar_risk_path, build_override_plan, nearest_shelter
+from .base import BaseAI, best_water_path_to_tile, build_override_plan, nearest_shelter
 
 if TYPE_CHECKING:
     from ..core.game_state import GameState
@@ -73,13 +73,11 @@ class RiskAStarPlannerAI(BaseAI):
             sh_coord, sh_path, sh_cost = nearest_shelter(grid, boat.pos, use_astar=True)
             sh_turns = sh_cost / max(1, boat.moves_per_turn)
 
-            # Decide if we should drop off passengers now
+            # Only return to shelter when full, no residents left, or storm almost over
             should_return = False
             if boat.is_full:
                 should_return = True
             elif boat.passengers > 0 and not occupied:
-                should_return = True
-            elif boat.passengers >= max(2, boat.capacity - 1) and sh_turns <= 2.2:
                 should_return = True
             elif boat.passengers > 0 and sh_turns >= turns_left - 0.5:
                 should_return = True
@@ -114,7 +112,7 @@ class RiskAStarPlannerAI(BaseAI):
                 )
                 continue
 
-            # Rank all occupied tiles by urgency & reachability before submersion
+            # Rank all water-reachable occupied tiles by urgency & reachability before lethal submersion
             best_tile = None
             best_path = [boat.pos]
             best_score = -1e9
@@ -123,23 +121,23 @@ class RiskAStarPlannerAI(BaseAI):
 
             for tile in occupied:
                 target = (tile.x, tile.y)
-                path, cost = astar_risk_path(grid, boat.pos, target)
+                path, cost = best_water_path_to_tile(grid, boat.pos, target, use_astar=True)
+                if path is None:
+                    continue
                 travel_turns = cost / max(1, boat.moves_per_turn)
+                # Boats move BEFORE step_flood() each turn!
+                flood_steps_before_arrival = max(0.0, travel_turns - 0.85)
                 ttf = estimate_turns_to_submersion(grid, tile)
 
                 pickable = min(tile.residents, boat.free_seats)
-                vuln_mult = 1.55 if tile.vulnerable else 1.0
+                vuln_mult = 1.35 if tile.vulnerable else 1.0
 
-                # Can we arrive before the tile floods?
-                slack = ttf - travel_turns
-                if slack < -0.25:
-                    # Likely lost before arrival — heavy penalty unless nothing else reachable
-                    score = -50.0 + pickable * vuln_mult - travel_turns * 3.0
+                if ttf < flood_steps_before_arrival:
+                    score = -30.0 + pickable - travel_turns * 2.0
                 else:
-                    urgency = 1.0 / max(0.65, ttf)
-                    score = (pickable * vuln_mult * (1.8 + 4.2 * urgency)) / (1.0 + 0.55 * travel_turns)
-                    if tile.water >= 0.55:
-                        score *= 1.25
+                    # Strong urgency boost when water is rising fast toward 85% lethal threshold
+                    imminent = 2.2 if ttf <= 3.5 else (1.4 if ttf <= 6.0 else 1.0)
+                    score = (pickable * vuln_mult * imminent * (1.2 + 3.0 / max(0.8, ttf))) / (0.6 + 0.65 * travel_turns)
 
                 if score > best_score:
                     best_score = score
@@ -148,7 +146,28 @@ class RiskAStarPlannerAI(BaseAI):
                     best_ttf = ttf
                     best_travel = travel_turns
 
-            assert best_tile is not None
+            if best_tile is None:
+                if boat.passengers > 0 and sh_coord is not None:
+                    plan.boat_plans[boat.boat_id] = BoatPlan(
+                        boat_id=boat.boat_id,
+                        target=sh_coord,
+                        path=sh_path,
+                        urgency_score=75.0,
+                        action_type="shelter",
+                        reason_en=f"Remaining residents on dry land — returning {boat.passengers}/{boat.capacity} to shelter.",
+                        reason_fr=f"Autres zones encore seches — depot de {boat.passengers}/{boat.capacity} a l'abri.",
+                    )
+                else:
+                    plan.boat_plans[boat.boat_id] = BoatPlan(
+                        boat_id=boat.boat_id,
+                        target=boat.pos,
+                        path=[boat.pos],
+                        urgency_score=0.0,
+                        action_type="idle",
+                        reason_en="Standing by on navigable canal — remaining homes still dry.",
+                        reason_fr="En veille sur le canal — les autres maisons sont encore au sec.",
+                    )
+                continue
             target = (best_tile.x, best_tile.y)
             urg_pct = min(99.0, max(25.0, 100.0 * (1.0 - min(best_ttf, 8.0) / 9.0) + (12.0 if best_tile.vulnerable else 0.0)))
             site_en = "vulnerable clinic" if best_tile.vulnerable else "residents"

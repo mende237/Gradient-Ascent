@@ -1,20 +1,20 @@
 {
   "num_seeds": 12,
   "boats": 2,
-  "ml_predictor_r2": 0.9979,
+  "ml_predictor_r2": 0.9978,
   "models": [
     {
       "tier": -1,
       "key": "random",
       "name_en": "Random Baseline",
       "name_fr": "Baseline Aleatoire",
-      "avg_survival_pct": 37.8,
-      "avg_credits": 1103,
-      "win_rate_pct": 2.8,
+      "avg_survival_pct": 42.2,
+      "avg_credits": 1300,
+      "win_rate_pct": 8.3,
       "per_level": {
-        "level1_makepe": 49.1,
-        "level2_ndogpassi": 36.4,
-        "level3_bonaberi": 27.8
+        "level1_makepe": 57.0,
+        "level2_ndogpassi": 37.8,
+        "level3_bonaberi": 31.9
       }
     },
     {
@@ -22,13 +22,13 @@
       "key": "tier0",
       "name_en": "Tier 0: Greedy Baseline",
       "name_fr": "Tier 0 : Baseline Glouton",
-      "avg_survival_pct": 60.4,
-      "avg_credits": 1744,
+      "avg_survival_pct": 64.2,
+      "avg_credits": 1956,
       "win_rate_pct": 33.3,
       "per_level": {
         "level1_makepe": 88.9,
-        "level2_ndogpassi": 59.0,
-        "level3_bonaberi": 33.3
+        "level2_ndogpassi": 56.9,
+        "level3_bonaberi": 46.7
       }
     },
     {
@@ -36,13 +36,13 @@
       "key": "tier1",
       "name_en": "Tier 1: Risk-Weighted A*",
       "name_fr": "Tier 1 : A* Pondere Risque",
-      "avg_survival_pct": 70.0,
-      "avg_credits": 2453,
+      "avg_survival_pct": 71.3,
+      "avg_credits": 2408,
       "win_rate_pct": 63.9,
       "per_level": {
-        "level1_makepe": 88.9,
-        "level2_ndogpassi": 74.3,
-        "level3_bonaberi": 46.7
+        "level1_makepe": 94.5,
+        "level2_ndogpassi": 70.1,
+        "level3_bonaberi": 49.4
       }
     },
     {
@@ -50,13 +50,13 @@
       "key": "tier2",
       "name_en": "Tier 2: Predictive ML + Multi-Agent",
       "name_fr": "Tier 2 : ML Predictif + Multi-Agents",
-      "avg_survival_pct": 70.9,
-      "avg_credits": 2361,
-      "win_rate_pct": 33.3,
+      "avg_survival_pct": 71.6,
+      "avg_credits": 2508,
+      "win_rate_pct": 66.7,
       "per_level": {
-        "level1_makepe": 100.0,
-        "level2_ndogpassi": 66.0,
-        "level3_bonaberi": 46.7
+        "level1_makepe": 88.9,
+        "level2_ndogpassi": 75.0,
+        "level3_bonaberi": 50.9
       }
     }
   ]

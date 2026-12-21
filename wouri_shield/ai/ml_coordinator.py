@@ -12,7 +12,7 @@ from sklearn.ensemble import RandomForestRegressor
 
 from ..core.entities import AIPlan, BoatPlan, Coord, FieldTip
 from ..core.grid import FloodGrid, list_level_configs, load_settings
-from .base import BaseAI, astar_risk_path, build_override_plan, nearest_shelter
+from .base import BaseAI, astar_risk_path, best_water_path_to_tile, build_override_plan, nearest_shelter
 
 if TYPE_CHECKING:
     from ..core.game_state import GameState
@@ -146,7 +146,7 @@ class FloodRiskPredictor:
         return cls(model, r2)
 
     def predict_t3_water(self, grid: FloodGrid) -> List[List[float]]:
-        """Predict water level at T+3 turns for every tile, returned as [y][x] in [0.0, 1.0]."""
+        """Predict water level at T+3 turns for every tile, returned as [y][x] in [0.0, 1.2]."""
         feats = extract_grid_features(grid)
         preds = self.model.predict(feats)
         heatmap: List[List[float]] = []
@@ -160,7 +160,7 @@ class FloodRiskPredictor:
                 elif t.is_estuary:
                     val = 1.0
                 else:
-                    val = float(np.clip(preds[idx], 0.0, 1.0))
+                    val = float(np.clip(preds[idx], 0.0, 1.2))
                 row.append(round(val, 3))
                 idx += 1
             heatmap.append(row)
@@ -311,20 +311,13 @@ class PredictiveMLCoordinatorAI(BaseAI):
         if not free_boats:
             return plan
 
-        # Build optimal multi-agent assignment matrix: rows = free_boats, cols = rescue targets + per-boat shelter option
+        # Build optimal multi-agent assignment matrix: rows = free_boats, cols = rescue targets
         # Allow a high-occupancy tile (> capacity) to appear twice if multiple boats can jointly clear it!
         candidate_slots: List[Tuple[str, Coord, Optional[int]]] = []
         for tile in occupied:
             candidate_slots.append(("rescue", (tile.x, tile.y), None))
             if tile.residents > max(b.free_seats for b in free_boats) and len(free_boats) > 1:
                 candidate_slots.append(("rescue", (tile.x, tile.y), None))
-
-        # Add an optional early-shelter return slot only when nearly full & close to shelter
-        for b in free_boats:
-            if b.passengers >= max(2, b.capacity - 1):
-                sh_c, _, sh_cost = nearest_shelter(grid, b.pos, use_astar=True, risk_map=risk_map)
-                if sh_c is not None and (sh_cost / max(1, b.moves_per_turn)) <= 2.2:
-                    candidate_slots.append(("shelter", sh_c, b.boat_id))
 
         n_boats = len(free_boats)
         n_cols = len(candidate_slots)
@@ -343,51 +336,67 @@ class PredictiveMLCoordinatorAI(BaseAI):
                     util[i, j] = -10.0
                     cached_paths[(i, j)] = ([boat.pos], 0.0, 0.0)
                     continue
-                if kind == "shelter":
-                    if owner_id != boat.boat_id:
-                        util[i, j] = -1e5
-                        continue
-                    path, cost = astar_risk_path(grid, boat.pos, coord, risk_map=risk_map)
-                    travel_t = cost / max(1, boat.moves_per_turn)
-                    # Reward returning early when nearly full and shelter is close
-                    fill_ratio = boat.passengers / max(1, boat.capacity)
-                    score = (4.5 * fill_ratio * boat.passengers) / (0.8 + travel_t)
-                    util[i, j] = score
-                    cached_paths[(i, j)] = (path, travel_t, 0.0)
-                    continue
 
-                # Rescue candidate evaluated using ML T+3 risk forecast!
+                # Rescue candidate evaluated strictly on water-navigable routes + ML T+3 forecast!
                 tile = grid.get(coord[0], coord[1])
-                path, cost = astar_risk_path(grid, boat.pos, coord, risk_map=risk_map)
+                path, cost = best_water_path_to_tile(grid, boat.pos, coord, use_astar=True, risk_map=risk_map)
+                if path is None:
+                    util[i, j] = -1e4
+                    cached_paths[(i, j)] = ([boat.pos], 99.0, risk_map[tile.y][tile.x])
+                    continue
                 travel_t = cost / max(1, boat.moves_per_turn)
+                # Boats move BEFORE step_flood() each turn!
+                flood_steps_before_arrival = max(0.0, travel_t - 0.85)
 
                 pred_t3 = risk_map[tile.y][tile.x]
-                # Estimate ML-driven water velocity over next 3 turns
                 ml_rate = max(0.02, (pred_t3 - tile.water) / float(HORIZON_TURNS))
                 crit = float(grid.physics["critical_water_level"])
                 ml_ttf = max(0.1, (crit - tile.water) / ml_rate)
 
                 pickable = min(tile.residents, boat.free_seats)
-                vuln_mult = 1.65 if tile.vulnerable else 1.0
+                vuln_mult = 1.40 if tile.vulnerable else 1.0
 
-                # Check if reachable before ML-predicted submersion AND before storm ends
-                if ml_ttf < travel_t - 0.15:
-                    # Predicted to flood before arrival — heavily deprioritize so we save savable groups!
-                    score = -55.0 + pickable - travel_t * 2.5
+                # Bonus for also sweeping adjacent residents along the water path
+                if ml_ttf < flood_steps_before_arrival - 0.35:
+                    score = -25.0 + pickable - travel_t * 2.0
                 else:
-                    # Strong prioritization of ML-predicted imminent flood zones + efficiency
-                    imminent_boost = 2.4 if pred_t3 >= 0.80 else (1.65 if pred_t3 >= 0.62 else 1.0)
-                    urgency = (0.9 + 4.4 * pred_t3) / max(0.60, ml_ttf)
-                    score = (pickable * vuln_mult * imminent_boost * (1.5 + urgency)) / (0.85 + 0.52 * travel_t)
+                    # ML T+3 urgency weighting + optimal travel efficiency
+                    imminent_boost = 2.4 if pred_t3 >= crit else (1.55 if pred_t3 >= crit * 0.78 else 1.0)
+                    score = (pickable * vuln_mult * imminent_boost * (1.2 + 3.2 / max(0.75, ml_ttf))) / (0.55 + 0.65 * travel_t)
 
                 util[i, j] = score
-                cached_paths[(i, j)] = (path, travel_t, pred_t3)
+                cached_paths[(i, j)] = (path, travel_t, min(1.0, pred_t3 / crit))
 
         row_ind, col_ind = linear_sum_assignment(-util)
         for i, j in zip(row_ind, col_ind):
             boat = free_boats[i]
             kind, coord, _ = candidate_slots[j]
             path, travel_t, pred_t3 = cached_paths[(i, j)]
+
+            if kind == "rescue" and util[i, j] <= -5000.0:
+                # Target unreachable by water right now -> return passengers if carrying, else stand by
+                sh_c, sh_p, _ = nearest_shelter(grid, boat.pos, use_astar=True, risk_map=risk_map)
+                if boat.passengers > 0 and sh_c is not None:
+                    plan.boat_plans[boat.boat_id] = BoatPlan(
+                        boat_id=boat.boat_id,
+                        target=sh_c,
+                        path=sh_p,
+                        urgency_score=76.0,
+                        action_type="shelter",
+                        reason_en=f"Returning {boat.passengers}/{boat.capacity} to shelter dock (other sectors dry).",
+                        reason_fr=f"Retour de {boat.passengers}/{boat.capacity} a l'abri (autres secteurs au sec).",
+                    )
+                else:
+                    plan.boat_plans[boat.boat_id] = BoatPlan(
+                        boat_id=boat.boat_id,
+                        target=boat.pos,
+                        path=[boat.pos],
+                        urgency_score=0.0,
+                        action_type="idle",
+                        reason_en="Holding on canal — awaiting navigable water depth (>=18%).",
+                        reason_fr="En attente sur canal — niveau d'eau insuffisant ailleurs (<18%).",
+                    )
+                continue
 
             if kind == "shelter":
                 plan.boat_plans[boat.boat_id] = BoatPlan(

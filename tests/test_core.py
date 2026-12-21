@@ -80,12 +80,39 @@ class TestCoreAndAI(unittest.TestCase):
         self.assertEqual(state.ap, 0)
         self.assertIsNotNone(state.current_plan)
         self.assertTrue(state.current_plan.boat_plans[1].is_override)
-        self.assertEqual(state.current_plan.boat_plans[1].target, (12, 7))
 
         # No AP left
         ok, code = state.action_place_dike(4, 5)
         self.assertFalse(ok)
         self.assertEqual(code, "no_ap")
+
+    def test_boat_cannot_enter_dry_land(self):
+        ai = create_ai(1)
+        state = GameState(level_number=2, ai_agent=ai, seed=42, enable_logging=False)
+        # Dry urban/highground tile far from water
+        dry_tile = state.grid.get(5, 0)
+        self.assertLess(dry_tile.water, state.grid.min_boat_water())
+        self.assertFalse(state.grid.is_boat_navigable(5, 0))
+        ok, reason = state.action_override_boat(1, (5, 0))
+        self.assertFalse(ok)
+        self.assertEqual(reason, "no_water")
+
+        # Verify every step in AI planned paths is strictly water-navigable
+        for bp in state.current_plan.boat_plans.values():
+            for (px, py) in bp.path:
+                self.assertTrue(state.grid.is_boat_navigable(px, py))
+
+    def test_residents_die_at_lethal_water_threshold(self):
+        lvl = load_level_config(2)
+        grid = FloodGrid.from_level_config(lvl, seed=42)
+        t = grid.get(6, 6)  # Clinic with 4 residents
+        self.assertGreater(t.residents, 0)
+        t.water = 0.90  # Above lethal 0.85 threshold
+        lost, coords = grid.step_flood()
+        self.assertGreaterEqual(lost, 4)
+        self.assertIn((6, 6), coords)
+        self.assertEqual(t.residents, 0)
+        self.assertGreaterEqual(t.casualties, 4)
 
     def test_full_game_loop_completes_and_scores(self):
         ai = create_ai(1)

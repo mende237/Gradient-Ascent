@@ -217,9 +217,12 @@ class WaterFX:
                     g_col = int(186 * (1.0 - depth_t) + 68 * depth_t)
                     b_col = int(242 * (1.0 - depth_t) + 134 * depth_t)
                     base_a = int(42 + 148 * (depth_t ** 0.85))
+                    if tile.is_canal:
+                        base_a = min(base_a, 95)
                     # Gentle breathing water surface luminescence
                     pulse_a = int(6 * math.sin(t * 2.4 + x * 0.8 + y * 0.6))
-                    pygame.draw.rect(surf, (r_col, g_col, b_col, max(20, min(205, base_a + pulse_a))), (tx, ty, ts, ts))
+                    pad = 4 if tile.is_canal else 0
+                    pygame.draw.rect(surf, (r_col, g_col, b_col, max(20, min(205, base_a + pulse_a))), (tx + pad, ty + pad, ts - pad * 2, ts - pad * 2))
 
                     # Animated wave crests & current flow lines (denser/faster in deeper water!)
                     if w >= 0.30:

@@ -72,6 +72,7 @@ class FloodGrid:
 
         road_rows = set(level_cfg.get("road_rows", []))
         road_cols = set(level_cfg.get("road_cols", []))
+        canal_tiles = {tuple(p) for p in level_cfg.get("canals", [])}
         high_rows = set(level_cfg.get("high_ground_rows", [0, 1]))
         shore_row = int(level_cfg.get("shoreline_row", 10))
         estuary_rows = set(level_cfg.get("estuary_rows", [11]))
@@ -85,6 +86,8 @@ class FloodGrid:
         elev_overrides = {(e["x"], e["y"]): float(e["elev"]) for e in level_cfg.get("elevation_overrides", [])}
         residents_map = {(r["x"], r["y"]): (int(r["count"]), bool(r.get("vulnerable", False))) for r in level_cfg.get("residents", [])}
 
+        canal_min = float(physics.get("canal_min_water", 0.36))
+
         tiles: List[List[Tile]] = []
         for y in range(h):
             row: List[Tile] = []
@@ -97,6 +100,9 @@ class FloodGrid:
                 elif y == shore_row:
                     terrain = "shoreline"
                     elev = 0.05
+                elif pos in canal_tiles:
+                    terrain = "canal"
+                    elev = max(0.10, 0.30 - y * 0.02)
                 elif x in road_cols and y in road_rows:
                     terrain = "road_cross"
                     elev = max(0.20, 0.72 - y * 0.055)
@@ -140,22 +146,26 @@ class FloodGrid:
                 if building == "clinic":
                     vuln = True
 
-                # Initial water state
+                # Initial water state (flooded canals + low-lying streets near estuary/drains)
                 water = 0.0
                 if terrain == "estuary":
                     water = 1.0
                 elif terrain == "shoreline":
                     water = 0.88
+                elif terrain == "canal":
+                    water = canal_min
                 elif terrain != "highground" and building != "shelter":
-                    if y == shore_row - 1:
-                        water = 0.16 + 0.35 * float(level_cfg.get("tide_strength", 0.04))
+                    if y >= shore_row - 2:
+                        water = max(water, 0.20 + 0.30 * float(level_cfg.get("tide_strength", 0.04)))
                     if drain == "clogged":
                         water = max(water, 0.28)
                     else:
-                        # Slight initial dampness near clogged drains
                         for cx, cy in clogged:
                             if abs(cx - x) + abs(cy - y) == 1:
-                                water = max(water, 0.16)
+                                water = max(water, 0.20)
+                        for kx, ky in canal_tiles:
+                            if abs(kx - x) + abs(ky - y) == 1 and y >= 2:
+                                water = max(water, 0.19)
 
                 row.append(
                     Tile(
@@ -200,8 +210,45 @@ class FloodGrid:
     def total_remaining_residents(self) -> int:
         return sum(t.residents for t in self.all_tiles())
 
+    def min_boat_water(self) -> float:
+        return float(self.physics.get("min_boat_water", 0.18))
+
+    def is_boat_navigable(self, x: int, y: int) -> bool:
+        """A rescue boat can ONLY sail where water depth >= min_boat_water (cannot drive on dry land!)."""
+        if not self.in_bounds(x, y):
+            return False
+        t = self.tiles[y][x]
+        if t.is_high_ground:
+            return False
+        return t.water >= self.min_boat_water() or t.is_canal or t.is_estuary
+
+    def navigable_neighbors4(self, x: int, y: int) -> List[Tile]:
+        return [nb for nb in self.neighbors4(x, y) if self.is_boat_navigable(nb.x, nb.y)]
+
+    def shelter_dock_tiles(self) -> List[Coord]:
+        """Navigable water tiles orthogonally adjacent to a dry high-ground Shelter."""
+        docks: List[Coord] = []
+        seen = set()
+        for sh in self.shelters():
+            for nb in self.neighbors4(sh.x, sh.y):
+                pos = (nb.x, nb.y)
+                if pos not in seen and self.is_boat_navigable(nb.x, nb.y):
+                    seen.add(pos)
+                    docks.append(pos)
+        return docks
+
+    def rescue_access_tiles(self, tx: int, ty: int) -> List[Coord]:
+        """Navigable water tiles from which a boat can rescue residents at (tx, ty) (on-tile or curb-adjacent)."""
+        pts: List[Coord] = []
+        if self.is_boat_navigable(tx, ty):
+            pts.append((tx, ty))
+        for nb in self.neighbors4(tx, ty):
+            if self.is_boat_navigable(nb.x, nb.y):
+                pts.append((nb.x, nb.y))
+        return pts
+
     def movement_cost(self, x: int, y: int) -> int:
-        """Movement points required to enter (x, y). Deep floodwaters slow boats (cost 2)."""
+        """Movement points required to enter navigable tile (x, y). Deep floodwaters slow boats (cost 2)."""
         t = self.get(x, y)
         if t.terrain == "estuary":
             return 2
@@ -311,8 +358,9 @@ class FloodGrid:
                         if not t.is_estuary:
                             deltas[y][x] -= transfer * 0.65
 
-        # 3. Apply deltas, clamp water, tick dikes, check critical submersion
+        # 3. Apply deltas, clamp water, tick dikes, check critical lethal submersion
         crit = float(p["critical_water_level"])
+        canal_min = float(p.get("canal_min_water", 0.36))
         lost_total = 0
         lost_coords: List[Coord] = []
         for y in range(self.height):
@@ -324,6 +372,8 @@ class FloodGrid:
                     t.water = min(1.15, max(0.85, 0.88 + tide_wave * 1.4))
                 elif t.is_high_ground:
                     t.water = 0.0
+                elif t.is_canal:
+                    t.water = round(max(canal_min, min(1.15, t.water + deltas[y][x] * 0.65)), 3)
                 else:
                     t.water = round(max(0.0, min(1.2, t.water + deltas[y][x])), 3)
 
@@ -332,6 +382,7 @@ class FloodGrid:
 
                 if t.residents > 0 and not t.is_shelter and t.water >= crit:
                     lost_total += t.residents
+                    t.casualties += t.residents
                     t.residents = 0
                     lost_coords.append((x, y))
 
@@ -341,7 +392,7 @@ class FloodGrid:
         if not self.in_bounds(x, y):
             return False
         t = self.get(x, y)
-        if t.is_estuary or t.is_high_ground or t.has_dike:
+        if t.is_estuary or t.is_high_ground or t.is_canal or t.has_dike:
             return False
         if t.water > float(self.physics["max_water_for_dike"]):
             return False

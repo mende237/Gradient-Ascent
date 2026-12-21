@@ -149,6 +149,29 @@ ASSETS = {
   <path d="M 10 106 Q 36 98 62 106 T 112 106" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" opacity="0.28"/>
 """),
 
+    "tile_canal.svg": wrap_svg("""
+  <!-- Douala concrete stormwater drainage canal (navigable waterway) -->
+  <rect width="128" height="128" fill="#3c4f65"/>
+  <rect x="6" y="6" width="116" height="116" rx="10" fill="#1e3a52"/>
+  <rect x="11" y="11" width="106" height="106" rx="8" fill="#0c547a"/>
+  <!-- Inner wet channel sheen -->
+  <rect x="16" y="16" width="96" height="96" rx="6" fill="#0f6996" opacity="0.72"/>
+  <!-- Subtle concrete rim bevels -->
+  <rect x="6" y="6" width="116" height="116" rx="10" fill="none" stroke="#64748b" stroke-width="3" opacity="0.7"/>
+  <!-- Gentle current lines -->
+  <path d="M 26 40 Q 48 34 70 40 T 104 40" fill="none" stroke="#7dd3fc" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+  <path d="M 24 86 Q 48 80 72 86 T 106 86" fill="none" stroke="#bae6fd" stroke-width="2.5" stroke-linecap="round" opacity="0.35"/>
+"""),
+
+    "casualty.svg": wrap_svg("""
+  <!-- Drowning casualty alert marker (when water >= lethal 85% threshold) -->
+  <circle cx="64" cy="64" r="50" fill="#7f1d1d" opacity="0.68"/>
+  <circle cx="64" cy="64" r="40" fill="#991b1b" stroke="#fca5a5" stroke-width="5"/>
+  <!-- Crisp stark X / skull-cross emblem -->
+  <line x1="44" y1="44" x2="84" y2="84" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/>
+  <line x1="84" y1="44" x2="44" y2="84" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/>
+"""),
+
     # ------------------------------------------------------------------
     # BUILDINGS & LANDMARKS (Douala Architecture + Tactical Landmarks)
     # ------------------------------------------------------------------

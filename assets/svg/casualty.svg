@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+
+  <!-- Drowning casualty alert marker (when water >= lethal 85% threshold) -->
+  <circle cx="64" cy="64" r="50" fill="#7f1d1d" opacity="0.68"/>
+  <circle cx="64" cy="64" r="40" fill="#991b1b" stroke="#fca5a5" stroke-width="5"/>
+  <!-- Crisp stark X / skull-cross emblem -->
+  <line x1="44" y1="44" x2="84" y2="84" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/>
+  <line x1="84" y1="44" x2="44" y2="84" stroke="#ffffff" stroke-width="11" stroke-linecap="round"/>
+
+</svg>

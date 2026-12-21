@@ -11,19 +11,22 @@
     "auto_flood_interval_sec": 6.5
   },
   "flood_physics": {
-    "critical_water_level": 1.0,
-    "deep_water_threshold": 0.65,
-    "shallow_water_threshold": 0.25,
+    "min_boat_water": 0.18,
+    "critical_water_level": 0.85,
+    "danger_water_level": 0.60,
+    "deep_water_threshold": 0.62,
+    "shallow_water_threshold": 0.22,
+    "canal_min_water": 0.36,
     "flow_rate": 0.24,
-    "clogged_drain_surge": 0.11,
-    "clogged_drain_neighbor_surge": 0.045,
+    "clogged_drain_surge": 0.10,
+    "clogged_drain_neighbor_surge": 0.042,
     "clear_drain_reduction": 0.22,
     "clear_drain_neighbor_reduction": 0.09,
     "dike_duration_turns": 4,
     "dike_inflow_multiplier": 0.20,
     "dike_rain_multiplier": 0.55,
-    "max_water_for_dike": 0.65,
-    "clear_drain_instant_drop": 0.25
+    "max_water_for_dike": 0.60,
+    "clear_drain_instant_drop": 0.24
   },
   "economy": {
     "credits_per_resident": 100,

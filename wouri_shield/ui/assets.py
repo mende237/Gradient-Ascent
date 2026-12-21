@@ -34,9 +34,9 @@ class AssetManager:
             self._cache[key] = pygame.transform.smoothscale(raw, size)
         return self._cache[key]
 
-    def image(self, name: str, size: Tuple[int, int]) -> pygame.Surface:
-        key = (f"img:{name}", size)
+    def image(self, name: str, size: Tuple[int, int] | None = None) -> pygame.Surface:
+        key = (f"img:{name}", size or (0, 0))
         if key not in self._cache:
             raw = self._load_raw(IMG_DIR / name)
-            self._cache[key] = pygame.transform.smoothscale(raw, size)
+            self._cache[key] = pygame.transform.smoothscale(raw, size) if size else raw
         return self._cache[key]

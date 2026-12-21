@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+
+  <!-- Douala concrete stormwater drainage canal (navigable waterway) -->
+  <rect width="128" height="128" fill="#3c4f65"/>
+  <rect x="6" y="6" width="116" height="116" rx="10" fill="#1e3a52"/>
+  <rect x="11" y="11" width="106" height="106" rx="8" fill="#0c547a"/>
+  <!-- Inner wet channel sheen -->
+  <rect x="16" y="16" width="96" height="96" rx="6" fill="#0f6996" opacity="0.72"/>
+  <!-- Subtle concrete rim bevels -->
+  <rect x="6" y="6" width="116" height="116" rx="10" fill="none" stroke="#64748b" stroke-width="3" opacity="0.7"/>
+  <!-- Gentle current lines -->
+  <path d="M 26 40 Q 48 34 70 40 T 104 40" fill="none" stroke="#7dd3fc" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+  <path d="M 24 86 Q 48 80 72 86 T 106 86" fill="none" stroke="#bae6fd" stroke-width="2.5" stroke-linecap="round" opacity="0.35"/>
+
+</svg>

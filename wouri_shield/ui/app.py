@@ -412,7 +412,7 @@ class WouriShieldApp:
 
         if res["lost"] > 0:
             self.audio.play_sfx("alert")
-            self._toast(f"ALERT: {res['lost']} residents lost to flood!", ACCENT_RED, 3.0)
+            self._toast(self._t("toast_drowned", n=res["lost"]), ACCENT_RED, 3.2)
         elif self.game.rescued_total > prev_saved:
             self.audio.play_sfx("confirm")
             gained = self.game.rescued_total - prev_saved
@@ -440,10 +440,18 @@ class WouriShieldApp:
         grid = g.grid
         clicked_boat = next((b for b in g.boats if b.pos == (gx, gy)), None)
 
+        def _boat_can_target(x: int, y: int) -> bool:
+            if grid.is_boat_navigable(x, y):
+                return True
+            t = grid.get(x, y)
+            return (t.is_shelter or t.residents > 0) and bool(grid.rescue_access_tiles(x, y))
+
         if self.active_tool == "smart":
             if self.selected_boat_id is not None:
                 if clicked_boat is not None and clicked_boat.boat_id != self.selected_boat_id:
                     return "select_boat", clicked_boat.boat_id, True, self._t("hint_select_boat", id=clicked_boat.boat_id)
+                if not _boat_can_target(gx, gy):
+                    return "no_water", self.selected_boat_id, False, self._t("hint_no_water")
                 ok = g.ap > 0
                 return "redirect", self.selected_boat_id, ok, self._t("hint_redirect_boat", id=self.selected_boat_id)
             if clicked_boat is not None:
@@ -466,10 +474,14 @@ class WouriShieldApp:
         if self.selected_boat_id is not None:
             if clicked_boat is not None and clicked_boat.boat_id != self.selected_boat_id:
                 return "select_boat", clicked_boat.boat_id, True, self._t("hint_select_boat", id=clicked_boat.boat_id)
+            if not _boat_can_target(gx, gy):
+                return "no_water", self.selected_boat_id, False, self._t("hint_no_water")
             return "redirect", self.selected_boat_id, g.ap > 0, self._t("hint_redirect_boat", id=self.selected_boat_id)
         if clicked_boat is not None:
             return "select_boat", clicked_boat.boat_id, True, self._t("hint_select_boat", id=clicked_boat.boat_id)
         if len(g.boats) == 1:
+            if not _boat_can_target(gx, gy):
+                return "no_water", g.boats[0].boat_id, False, self._t("hint_no_water")
             return "redirect", g.boats[0].boat_id, g.ap > 0, self._t("hint_redirect_boat", id=g.boats[0].boat_id)
         return "none", None, False, self._t("override_pick_boat")
 
@@ -481,6 +493,9 @@ class WouriShieldApp:
             self.selected_boat_id = bid
             self.audio.play_sfx("select")
             self._toast(self._t("override_pick_target", id=bid), ACCENT_CYAN, 2.4)
+        elif kind == "no_water":
+            self.audio.play_sfx("alert")
+            self._toast(self._t("toast_no_water"), ACCENT_RED, 2.2)
         elif kind == "redirect" and bid is not None:
             ok, reason = self.game.action_override_boat(bid, (gx, gy))
             if ok:
@@ -489,7 +504,8 @@ class WouriShieldApp:
                 self.selected_boat_id = None
             else:
                 self.audio.play_sfx("alert")
-                self._toast("No AP left!" if reason == "no_ap" else "Invalid target.", ACCENT_RED, 1.8)
+                msg = self._t("toast_no_water") if reason == "no_water" else ("No AP left!" if reason == "no_ap" else "Invalid target.")
+                self._toast(msg, ACCENT_RED, 2.0)
         elif kind == "drain":
             ok, reason = self.game.action_clear_drain(gx, gy)
             if ok:
@@ -791,29 +807,40 @@ class WouriShieldApp:
             (18, 31),
         )
 
-        # Status pills neatly aligned in top bar
-        p1 = _draw_pill(self.screen, self.fonts, 355, 14, self._t("turn_pill", cur=g.turn, max=g.max_turns), (24, 42, 68), TEXT_MAIN, PANEL_BORDER)
+        # Status pills neatly aligned in top bar (with visible LOST counter!)
+        p1 = _draw_pill(self.screen, self.fonts, 315, 14, self._t("turn_pill", cur=g.turn, max=g.max_turns), (24, 42, 68), TEXT_MAIN, PANEL_BORDER)
         p2 = _draw_pill(
             self.screen,
             self.fonts,
-            p1.right + 10,
+            p1.right + 8,
             14,
             self._t("saved_pill", saved=g.rescued_total, total=g.total_residents, pct=g.survival_pct),
             (16, 56, 42),
             ACCENT_GREEN,
             ACCENT_GREEN,
         )
+        lost_active = g.lost_residents > 0
+        p_lost = _draw_pill(
+            self.screen,
+            self.fonts,
+            p2.right + 8,
+            14,
+            self._t("lost_pill", lost=g.lost_residents),
+            (92, 18, 26) if lost_active else (22, 32, 48),
+            (254, 202, 202) if lost_active else TEXT_DIM,
+            ACCENT_RED if lost_active else PANEL_BORDER,
+        )
         p3 = _draw_pill(
             self.screen,
             self.fonts,
-            p2.right + 10,
+            p_lost.right + 8,
             14,
             self._t("credits_pill", cr=self.campaign.credits + g.credits_earned),
             (58, 40, 14),
             ACCENT_AMBER,
             ACCENT_AMBER,
         )
-        _draw_pill(self.screen, self.fonts, p3.right + 10, 14, self._t("ap_pill", ap=g.ap, max_ap=g.max_ap), (22, 48, 72), ACCENT_CYAN, ACCENT_CYAN)
+        _draw_pill(self.screen, self.fonts, p3.right + 8, 14, self._t("ap_pill", ap=g.ap, max_ap=g.max_ap), (22, 48, 72), ACCENT_CYAN, ACCENT_CYAN)
         self._draw_top_utilities()
 
         # ------------------------------------------------------------------
@@ -834,6 +861,7 @@ class WouriShieldApp:
             "urban": self.assets.svg("tile_urban", (TILE, TILE)),
             "highground": self.assets.svg("tile_highground", (TILE, TILE)),
             "park": self.assets.svg("tile_park", (TILE, TILE)),
+            "canal": self.assets.svg("tile_canal", (TILE, TILE)),
             "road_h": self.assets.svg("tile_road_h", (TILE, TILE)),
             "road_v": self.assets.svg("tile_road_v", (TILE, TILE)),
             "road_cross": self.assets.svg("tile_road_cross", (TILE, TILE)),
@@ -850,6 +878,7 @@ class WouriShieldApp:
         sp_drain_c = self.assets.svg("drain_clogged", (44, 44))
         sp_drain_ok = self.assets.svg("drain_clear", (44, 44))
         sp_cit = self.assets.svg("citizen_marker", (24, 24))
+        sp_casualty = self.assets.svg("casualty", (32, 32))
         sp_boat = self.assets.svg("boat", (46, 46))
 
         risk_map = plan.risk_heatmap_t3 if (plan and self.show_ml_heatmap) else None
@@ -898,12 +927,32 @@ class WouriShieldApp:
                     self.screen.blit(self.fonts["tiny"].render(f"{tile.dike_turns}t", True, (254, 243, 199)), (tx + 4, ty + 2))
 
                 if tile.residents > 0:
+                    # Pulsing lethal-threshold danger warning when water approaches 85%
+                    crit = float(grid.physics["critical_water_level"])
+                    danger = float(grid.physics.get("danger_water_level", 0.60))
+                    if tile.water >= danger:
+                        pulse_r = int(170 + 85 * math.sin(time.time() * 8.0))
+                        pygame.draw.rect(self.screen, (pulse_r, 38, 38), (tx + 1, ty + 1, TILE - 2, TILE - 2), width=3)
+                        # Compact lethal water progress bar at top of occupied tile
+                        ratio = min(1.0, tile.water / max(0.1, crit))
+                        pygame.draw.rect(self.screen, (20, 10, 14), (tx + 4, ty + 3, TILE - 8, 5), border_radius=2)
+                        bar_c = (239, 68, 68) if ratio >= 0.82 else (245, 158, 11)
+                        pygame.draw.rect(self.screen, bar_c, (tx + 4, ty + 3, int((TILE - 8) * ratio), 5), border_radius=2)
+
                     self.screen.blit(sp_cit, (tx + 2, ty + 27))
                     badge = pygame.Rect(tx + 26, ty + 31, 25, 19)
                     pygame.draw.rect(self.screen, (15, 23, 42), badge, border_radius=6)
-                    bcol = ACCENT_AMBER if tile.vulnerable else TEXT_MAIN
+                    bcol = ACCENT_RED if tile.water >= danger else (ACCENT_AMBER if tile.vulnerable else TEXT_MAIN)
                     pygame.draw.rect(self.screen, bcol, badge, width=1, border_radius=6)
                     self.screen.blit(self.fonts["tiny"].render(f"x{tile.residents}", True, bcol), (tx + 31, ty + 33))
+                elif tile.casualties > 0:
+                    # Visible drowning casualty marker when residents died at >= 85% water
+                    self.screen.blit(sp_casualty, (tx + 11, ty + 8))
+                    cbadge = pygame.Rect(tx + 14, ty + 34, 26, 16)
+                    pygame.draw.rect(self.screen, (127, 29, 29), cbadge, border_radius=5)
+                    pygame.draw.rect(self.screen, (252, 165, 165), cbadge, width=1, border_radius=5)
+                    ct = self.fonts["tiny"].render(f"-{tile.casualties}", True, (255, 255, 255))
+                    self.screen.blit(ct, (cbadge.centerx - ct.get_width() // 2, cbadge.y + 1))
 
                 if self.show_elevation and not tile.is_estuary:
                     self.screen.blit(self.fonts["tiny"].render(f"{int(tile.elevation * 100)}", True, (203, 213, 225)), (tx + 3, ty + 2))
@@ -952,26 +1001,46 @@ class WouriShieldApp:
         # Pass 4: Boat Wakes, Raindrop Splash Rings & Tropical Rain Streaks
         self.water_fx.draw_wakes_and_rain(self.screen, gx0, gy0)
 
-        # Draw Boats with smooth glide + water bobbing
+        # Draw Boats with smooth glide + water bobbing + crisp PNG seat-pip counter badges!
         rot_map = {"N": 0, "E": -90, "S": 180, "W": 90}
+        pip_empty = self.assets.image("boat_badges/pip_empty.png")
+        pip_std = self.assets.image("boat_badges/pip_std.png")
+        pip_vuln = self.assets.image("boat_badges/pip_vuln.png")
+
         for idx, boat in enumerate(g.boats):
-            col = BOAT_COLORS[idx % len(BOAT_COLORS)]
             rot = pygame.transform.rotate(sp_boat, rot_map.get(boat.facing, 0))
             cx, cy = self.water_fx.get_boat_screen_pos(boat, gx0, gy0)
             if self.selected_boat_id == boat.boat_id:
                 pygame.draw.rect(self.screen, ACCENT_GREEN, (gx0 + boat.x * TILE, gy0 + boat.y * TILE, TILE, TILE), width=3)
             self.screen.blit(rot, (int(cx - rot.get_width() / 2), int(cy - rot.get_height() / 2)))
-            _draw_pill(
-                self.screen,
-                self.fonts,
-                int(cx - TILE / 2) - 2,
-                max(gy0, int(cy - TILE / 2) - 18),
-                f"#{boat.boat_id}·{boat.passengers}/{boat.capacity}",
-                (15, 23, 42),
-                col,
-                col,
-                h=22,
-            )
+
+            # High-DPI PNG Boat Counter Badge (B1 + seat pips + count!)
+            badge_name = "boat_badges/boat_badge_full.png" if boat.is_full else f"boat_badges/boat_badge_{((boat.boat_id - 1) % 3) + 1}.png"
+            badge_img = self.assets.image(badge_name)
+            bw_px, bh_px = badge_img.get_size()
+            bx_badge = max(gx0, min(gx0 + grid_w - bw_px, int(cx - bw_px // 2)))
+            by_badge = max(gy0, int(cy - TILE // 2 - bh_px + 3))
+            self.screen.blit(badge_img, (bx_badge, by_badge))
+
+            # Boat ID inside left colored tab (x=3..18)
+            id_txt = self.fonts["tiny"].render(f"B{boat.boat_id}", True, (12, 18, 30))
+            self.screen.blit(id_txt, (bx_badge + 10 - id_txt.get_width() // 2, by_badge + 3))
+
+            # Seat pip LEDs (up to 4 shown cleanly in compact row; if cap > 4, show crisp numeral)
+            if boat.capacity <= 4:
+                px_start = bx_badge + 21
+                for slot in range(boat.capacity):
+                    if slot < boat.passengers_vulnerable:
+                        pimg = pip_vuln
+                    elif slot < boat.passengers:
+                        pimg = pip_std
+                    else:
+                        pimg = pip_empty
+                    self.screen.blit(pimg, (px_start + slot * 10, by_badge + 6))
+            else:
+                cnt_col = (187, 247, 208) if boat.is_full else TEXT_MAIN
+                ct = self.fonts["tiny"].render(f"{boat.passengers}/{boat.capacity}", True, cnt_col)
+                self.screen.blit(ct, (bx_badge + 40 - ct.get_width() // 2, by_badge + 3))
 
         # Bottom Map Footer Strip (y=666..710): Contextual Inspector + 0-AP Layer Toggles!
         bar_y = gy0 + grid_h + 10
