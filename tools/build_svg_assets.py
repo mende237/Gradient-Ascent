@@ -235,19 +235,48 @@ ASSETS = {
 """),
 
     "shelter.svg": wrap_svg("""
-  <!-- Safe green outer glow -->
-  <circle cx="64" cy="64" r="56" fill="#10b981" opacity="0.18"/>
-  <!-- Drop shadow -->
-  <rect x="20" y="26" width="92" height="86" rx="14" fill="#06281c" opacity="0.5"/>
-  <!-- Civil Protection Shelter Hub -->
-  <rect x="16" y="18" width="92" height="88" rx="14" fill="#059669" stroke="#064e3b" stroke-width="4"/>
-  <rect x="24" y="26" width="76" height="72" rx="10" fill="#10b981"/>
-  <!-- Crisp White Shield + Roof Icon -->
-  <path d="M 62 34 L 90 54 L 84 54 L 84 86 L 40 86 L 40 54 L 34 54 Z" fill="#ffffff"/>
-  <rect x="55" y="66" width="14" height="20" rx="2" fill="#059669"/>
-  <!-- Gold safe star badge -->
-  <circle cx="98" cy="28" r="13" fill="#facc15" stroke="#064e3b" stroke-width="3"/>
-  <path d="M 92 28 L 96 32 L 104 24" fill="none" stroke="#064e3b" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Safe green ambient halo -->
+  <circle cx="64" cy="64" r="58" fill="#10b981" opacity="0.18"/>
+  <!-- Concrete terrace shadow & foundation + dock pier -->
+  <rect x="16" y="19" width="100" height="96" rx="10" fill="#061614" opacity="0.5"/>
+  <rect x="14" y="14" width="100" height="96" rx="8" fill="#475569" stroke="#1e293b" stroke-width="3"/>
+  <rect x="46" y="102" width="36" height="16" rx="3" fill="#94a3b8" stroke="#1e293b" stroke-width="2.5"/>
+  <!-- Main pitched emerald shelter roof -->
+  <rect x="21" y="21" width="86" height="62" rx="6" fill="#064e3b" stroke="#022c22" stroke-width="3"/>
+  <rect x="24" y="24" width="80" height="28" rx="4" fill="#10b981"/>
+  <rect x="24" y="51" width="80" height="29" rx="4" fill="#059669"/>
+  <rect x="23" y="49" width="82" height="6" rx="2" fill="#6ee7b7"/>
+  <!-- Off-grid rooftop solar panel -->
+  <rect x="29" y="28" width="26" height="18" rx="2" fill="#0284c7" stroke="#e0f2fe" stroke-width="1.8"/>
+  <!-- Relief entrance canopy -->
+  <rect x="35" y="85" width="58" height="17" rx="4" fill="#f1f5f9" stroke="#0f766e" stroke-width="2.5"/>
+  <!-- Safe Haven Emblem -->
+  <circle cx="79" cy="54" r="17" fill="#064e3b" stroke="#ecfdf5" stroke-width="2.5"/>
+  <path d="M 79 44 L 89 52 L 86 52 L 86 63 L 72 63 L 72 52 L 69 52 Z" fill="#ffffff"/>
+  <rect x="76" y="56" width="6" height="7" fill="#10b981"/>
+  <!-- Dock beacons -->
+  <circle cx="38" cy="103" r="4" fill="#fde047" stroke="#92400e" stroke-width="1.5"/>
+  <circle cx="90" cy="103" r="4" fill="#fde047" stroke="#92400e" stroke-width="1.5"/>
+"""),
+
+    "icon_smart.svg": wrap_svg("""
+  <!-- Sleek tactical Smart-Click crosshair/pointer icon -->
+  <circle cx="64" cy="64" r="52" fill="#0e7490" opacity="0.28"/>
+  <circle cx="64" cy="64" r="42" fill="none" stroke="#22d3ee" stroke-width="5" stroke-dasharray="14 8"/>
+  <path d="M 42 32 L 92 60 L 68 68 L 60 94 Z" fill="#e0f2fe" stroke="#083344" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="92" cy="34" r="9" fill="#facc15" stroke="#083344" stroke-width="3"/>
+"""),
+
+    "icon_capacity.svg": wrap_svg("""
+  <!-- Boat Passenger Capacity +2 icon (twin life-vest seats) -->
+  <rect x="14" y="20" width="100" height="88" rx="16" fill="#0f2942" stroke="#38bdf8" stroke-width="4"/>
+  <circle cx="46" cy="48" r="12" fill="#fde047"/>
+  <path d="M 28 84 C 28 69 36 63 46 63 C 56 63 64 69 64 84 Z" fill="#f59e0b"/>
+  <circle cx="82" cy="48" r="12" fill="#fecaca"/>
+  <path d="M 64 84 C 64 69 72 63 82 63 C 92 63 100 69 100 84 Z" fill="#ef4444"/>
+  <circle cx="98" cy="30" r="16" fill="#10b981" stroke="#ffffff" stroke-width="3"/>
+  <rect x="95" y="21" width="6" height="18" rx="2" fill="#ffffff"/>
+  <rect x="89" y="27" width="18" height="6" rx="2" fill="#ffffff"/>
 """),
 
     # ------------------------------------------------------------------

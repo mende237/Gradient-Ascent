@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+
+  <!-- Sleek tactical Smart-Click crosshair/pointer icon -->
+  <circle cx="64" cy="64" r="52" fill="#0e7490" opacity="0.28"/>
+  <circle cx="64" cy="64" r="42" fill="none" stroke="#22d3ee" stroke-width="5" stroke-dasharray="14 8"/>
+  <path d="M 42 32 L 92 60 L 68 68 L 60 94 Z" fill="#e0f2fe" stroke="#083344" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="92" cy="34" r="9" fill="#facc15" stroke="#083344" stroke-width="3"/>
+
+</svg>

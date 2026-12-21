@@ -23,6 +23,6 @@ Tous les assets tiers utilisés dans ce projet sont sous licence **CC0 1.0 Unive
 
 | Fichier(s) | Description / Auteur | Source | Licence |
 | :--- | :--- | :--- | :--- |
-| `assets/svg/*.svg` (19 fichiers) | **Pack vectoriel SVG original** (tuiles urbaines, zones hautes, palmiers, routes, canaux de drainage Douala, estuaire du Wouri, maisons, dispensaire, abri, bateau, digues, drains, marqueur pertes) généré par `tools/build_svg_assets.py` (*Gradient Ascent*) | Projet local | CC0 / Projet Gradient Ascent |
-| `assets/images/boat_badges/*.png` (7 fichiers) | **Badges compteurs de bateaux haute définition** (capsules métalliques `B1/B2/B3/FULL` + LEDs passagers) générés par `tools/build_boat_badges.py` (*Gradient Ascent*) | Projet local | CC0 / Projet Gradient Ascent |
+| `assets/svg/*.svg` (21 fichiers) | **Pack vectoriel SVG original** (tuiles urbaines, zones hautes, palmiers, routes, canaux de drainage Douala, estuaire du Wouri, maisons, dispensaire, abri, bateau, digues, drains, marqueur pertes, icônes outils) généré par `tools/build_svg_assets.py` (*Gradient Ascent*) | Projet local | CC0 / Projet Gradient Ascent |
+| `assets/images/shelter.png`, `assets/images/boat_badges/*.png` | **Sprite architectural Abri PNG haute définition & badges compteurs bateaux** générés par `tools/build_shelter_sprite.py` et `tools/build_boat_badges.py` (*Gradient Ascent*) | Projet local | CC0 / Projet Gradient Ascent |
 | `assets/images/menu_bg_douala.png` | **Illustration d'arrière-plan du menu (Douala / Pont sur le Wouri)** — générée par outil IA d'image (déclarée par transparence ; ne constitue pas le composant IA de gameplay) | Généré pendant le jam | Usage projet Gradient Ascent |
