@@ -23,8 +23,9 @@ AI_GAME_JAM.pdf
 # Cached trained ML artifacts (re-generated automatically in <2s if absent)
 *.joblib
 
-# OS / IDE
+# OS / IDE / Office lock files
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+~$*
