@@ -127,6 +127,37 @@ class TestUISmoke(unittest.TestCase):
         finally:
             pygame.quit()
 
+    def test_demo_mode_unlocks_all_options_and_resets(self):
+        app = WouriShieldApp(headless=True, demo_mode=True)
+        try:
+            self.assertTrue(app.demo_mode)
+            self.assertEqual(app.campaign.unlocked_ai_tiers, [0, 1, 2])
+            self.assertEqual(app.campaign.equipped_ai_tier, 2)
+            self.assertEqual(app.campaign.extra_boats, 2)
+            self.assertEqual(app.campaign.capacity_upgrades, 2)
+            self.assertEqual(app.campaign.ap_upgrades, 2)
+            self.assertGreaterEqual(app.campaign.credits, 2500)
+            app.render_frame()  # Main menu with active Demo Mode button (EN)
+            app.campaign.language = "fr"
+            app.render_frame()  # Main menu (FR)
+
+            app.start_level(2)
+            self.assertEqual(len(app.game.boats), 3)
+            self.assertEqual(app.game.boats[0].capacity, 8)
+            self.assertEqual(app.game.max_ap, 5)
+            self.assertIsNotNone(app.game.current_plan.risk_heatmap_t3)
+            self.assertIsNotNone(app.game.current_plan.field_tip)
+            app.render_frame()
+
+            # Toggle back to normal Tier 0 campaign cleanly
+            app.toggle_demo_mode()
+            self.assertFalse(app.demo_mode)
+            self.assertEqual(app.campaign.unlocked_ai_tiers, [0])
+            self.assertEqual(app.campaign.equipped_ai_tier, 0)
+            self.assertEqual(app.campaign.extra_boats, 0)
+        finally:
+            pygame.quit()
+
 
 if __name__ == "__main__":
     unittest.main()

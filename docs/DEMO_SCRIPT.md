@@ -15,7 +15,9 @@
    - **Fenêtre 3** : [README.md](../README.md) et [docs/AI_MODELS.md](AI_MODELS.md) ouverts dans l'éditeur ou le navigateur (pour montrer la doc + répondre vite aux questions techniques).
    - **Fenêtre 4 (optionnelle)** : Un terminal dans le dossier du projet prêt à exécuter `.\.venv\Scripts\python.exe -m unittest discover -s tests -v` si un juré demande à voir les 13 tests tourner en direct.
 2. **Audio** : Volume du PC à ~35–40 % (assez audible pour l'ambiance pluie + SFX de curage/alerte, sans jamais couvrir vos voix ; bouton `AUDIO` en haut à droite pour couper en 1 clic si besoin).
-3. **Astuce démo IA Tier 2 live (optionnel)** : Si vous voulez montrer la **heatmap ML `T+3`** en direct sur la carte pendant la démo sans jouer 2 parties sur scène, faites une partie rapide de Niveau 1 **avant votre passage** et laissez la session ouverte avec les crédits prêts à débloquer le Tier 1 / Tier 2 dans l'**AI Lab** ! Sinon, le script ci-dessous fonctionne parfaitement dès un démarrage propre (`0 CR`).
+3. **Mode Démo Live (Tout Débloqué en 1 clic ou 1 commande)** :
+   - Lancez directement `python main.py --demo` (ou cliquez sur le bouton violet **`MODE DEMO (TOUT DEBLOQUER)`** sur le Menu Principal) pour débloquer instantanément **les 3 niveaux d'IA (`T0 / T1 / T2`), les 3 bateaux, la capacité maximale (`8` places), `5 PA/tour` et `2 500 CR`** !
+   - Vous pouvez même lancer `python main.py --demo --level 2` pour ouvrir directement **Ndogpassi / Mabanda** prêt à comparer `T0` vs `T1` vs `T2` + la heatmap ML `T+3` (`[M]`) en direct devant le jury. Un second clic sur le bouton vert réinitialise en mode campagne normal (`Tier 0`).
 
 ---
 

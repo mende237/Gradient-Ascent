@@ -135,9 +135,10 @@ class WouriShieldApp:
     GRID_Y0 = 62
     TILE_SIZE = 54
 
-    def __init__(self, headless: bool = False) -> None:
+    def __init__(self, headless: bool = False, demo_mode: bool = False, start_level: Optional[int] = None) -> None:
         pygame.init()
         self.headless = headless
+        self.demo_mode = False
         self.is_fullscreen = False
         flags = 0 if headless else pygame.RESIZABLE
         self.window = pygame.display.set_mode((W, H), flags)
@@ -207,6 +208,46 @@ class WouriShieldApp:
             for i in range(65)
         ]
         self.audio.play_music("music_menu.mp3")
+        if demo_mode:
+            self.activate_demo_mode(silent=True)
+        if start_level is not None:
+            self.start_level(start_level)
+
+    def activate_demo_mode(self, silent: bool = False) -> None:
+        """Unlock all AI tiers (T0/T1/T2) and max fleet/AP upgrades for live stage demos."""
+        upg = self.settings["upgrades"]
+        self.demo_mode = True
+        self.campaign.unlocked_ai_tiers = [0, 1, 2]
+        self.campaign.equipped_ai_tier = 2
+        self.campaign.extra_boats = int(upg["extra_boat"]["max_level"])
+        self.campaign.capacity_upgrades = int(upg["boat_capacity"]["max_level"])
+        self.campaign.ap_upgrades = int(upg["extra_ap"]["max_level"])
+        self.campaign.credits = max(self.campaign.credits, 2500)
+        self.selected_level = 2  # Ndogpassi showcases clogged drains, 2 clinics & T+3 heatmap immediately
+        if not silent:
+            self.audio.play_sfx("upgrade")
+            self._toast(self._t("toast_demo_on"), ACCENT_GREEN, 3.0)
+
+    def reset_campaign(self, silent: bool = False) -> None:
+        """Reset progression back to normal starting Tier 0 campaign."""
+        lang = self.campaign.language
+        audio_on = self.campaign.audio_enabled
+        self.demo_mode = False
+        self.selected_level = 1
+        self.campaign = CampaignState(
+            credits=int(self.settings["economy"]["starting_credits"]),
+            language=lang,
+            audio_enabled=audio_on,
+        )
+        if not silent:
+            self.audio.play_sfx("click")
+            self._toast(self._t("toast_demo_off"), ACCENT_CYAN, 2.2)
+
+    def toggle_demo_mode(self) -> None:
+        if self.demo_mode:
+            self.reset_campaign()
+        else:
+            self.activate_demo_mode()
 
     def _build_menu_scrim(self) -> pygame.Surface:
         scrim = pygame.Surface((W, H), pygame.SRCALPHA)
@@ -434,6 +475,46 @@ class WouriShieldApp:
         self.mode = "menu"
         self.audio.set_rain(False)
         self.audio.play_music("music_menu.mp3")
+        if demo_mode:
+            self.activate_demo_mode(silent=True)
+        if start_level is not None:
+            self.start_level(start_level)
+
+    def activate_demo_mode(self, silent: bool = False) -> None:
+        """Unlock all AI tiers (T0/T1/T2) and max fleet/AP upgrades for live stage demos."""
+        upg = self.settings["upgrades"]
+        self.demo_mode = True
+        self.campaign.unlocked_ai_tiers = [0, 1, 2]
+        self.campaign.equipped_ai_tier = 2
+        self.campaign.extra_boats = int(upg["extra_boat"]["max_level"])
+        self.campaign.capacity_upgrades = int(upg["boat_capacity"]["max_level"])
+        self.campaign.ap_upgrades = int(upg["extra_ap"]["max_level"])
+        self.campaign.credits = max(self.campaign.credits, 2500)
+        self.selected_level = 2  # Ndogpassi showcases clogged drains, 2 clinics & T+3 heatmap immediately
+        if not silent:
+            self.audio.play_sfx("upgrade")
+            self._toast(self._t("toast_demo_on"), ACCENT_GREEN, 3.0)
+
+    def reset_campaign(self, silent: bool = False) -> None:
+        """Reset progression back to normal starting Tier 0 campaign."""
+        lang = self.campaign.language
+        audio_on = self.campaign.audio_enabled
+        self.demo_mode = False
+        self.selected_level = 1
+        self.campaign = CampaignState(
+            credits=int(self.settings["economy"]["starting_credits"]),
+            language=lang,
+            audio_enabled=audio_on,
+        )
+        if not silent:
+            self.audio.play_sfx("click")
+            self._toast(self._t("toast_demo_off"), ACCENT_CYAN, 2.2)
+
+    def toggle_demo_mode(self) -> None:
+        if self.demo_mode:
+            self.reset_campaign()
+        else:
+            self.activate_demo_mode()
 
     def go_districts(self) -> None:
         self.audio.play_sfx("click")
@@ -764,11 +845,22 @@ class WouriShieldApp:
         _draw_wrapped(self.screen, self.fonts["body"], self._t("menu_desc"), (215, 225, 238), lx, py + 150, cw, 20)
 
         # Compact Campaign Progress Strip inside glass card
-        next_lvl = min(3, max(self.campaign.completed_levels.keys(), default=0) + 1)
+        next_lvl = self.selected_level if self.demo_mode else min(3, max(self.campaign.completed_levels.keys(), default=0) + 1)
         has_prog = bool(self.campaign.completed_levels) or self.campaign.credits > 0
-        _draw_panel(self.screen, (lx, py + 226, cw, 44), bg=(16, 30, 50), border=PANEL_BORDER, radius=10, border_w=1)
-        stat_txt = f"AI: Tier {self.campaign.equipped_ai_tier}  ·  Districts: {len(self.campaign.completed_levels)}/3  ·  {self.campaign.credits:,} CR"
-        self.screen.blit(self.fonts["small_b"].render(stat_txt, True, ACCENT_TEAL), (lx + 14, py + 240))
+        strip_border = ACCENT_GREEN if self.demo_mode else PANEL_BORDER
+        _draw_panel(self.screen, (lx, py + 226, cw, 44), bg=(16, 30, 50), border=strip_border, radius=10, border_w=1)
+        if self.demo_mode:
+            boats_n = self.campaign.boat_count(int(self.settings["game"]["base_boat_count"]))
+            ap_n = self.campaign.action_points(int(self.settings["game"]["base_action_points"]), int(self.settings["upgrades"]["extra_ap"]["increment"]))
+            if self.lang == "fr":
+                stat_txt = f"DEMO TOUT DEBLOQUE · T0/T1/T2 · {boats_n} Bateaux · {ap_n} PA"
+            else:
+                stat_txt = f"DEMO ALL UNLOCKED · T0/T1/T2 · {boats_n} Boats · {ap_n} AP"
+            stat_col = ACCENT_GREEN
+        else:
+            stat_txt = f"AI: Tier {self.campaign.equipped_ai_tier}  ·  Districts: {len(self.campaign.completed_levels)}/3  ·  {self.campaign.credits:,} CR"
+            stat_col = ACCENT_TEAL
+        self.screen.blit(self.fonts["small_b"].render(stat_txt, True, stat_col), (lx + 14, py + 240))
 
         # Clean Ergonomic Menu Buttons with upgraded custom icons
         boat_ic = self.assets.svg("boat", (28, 28))
@@ -777,7 +869,7 @@ class WouriShieldApp:
 
         by = py + 290
         lvl_cfg = self.levels[next_lvl - 1]
-        start_lbl = self._t("btn_continue") if has_prog else self._t("btn_start")
+        start_lbl = self._t("btn_start_demo") if self.demo_mode else (self._t("btn_continue") if has_prog else self._t("btn_start"))
         start_sub = f"Lvl {next_lvl}: {lvl_cfg[f'name_{self.lang}']}  ·  Tier {self.campaign.equipped_ai_tier} AI"
 
         self._register_btn(
@@ -843,6 +935,30 @@ class WouriShieldApp:
             text_col=(252, 165, 165),
             font_key="small_b",
         )
+
+        # One-click Live Demo Mode (Unlock All) button positioned cleanly above the right bottom card
+        if self.demo_mode:
+            self._register_btn(
+                (W - 404, H - 238, 364, 54),
+                self._t("btn_demo_active"),
+                self.toggle_demo_mode,
+                bg=(14, 56, 42),
+                border=ACCENT_GREEN,
+                text_col=(187, 247, 208),
+                subtext=self._t("btn_demo_active_sub"),
+                font_key="small_b",
+            )
+        else:
+            self._register_btn(
+                (W - 404, H - 238, 364, 54),
+                self._t("btn_demo_enable"),
+                self.toggle_demo_mode,
+                bg=(34, 22, 62),
+                border=ACCENT_PURPLE,
+                text_col=(233, 213, 255),
+                subtext=self._t("btn_demo_enable_sub"),
+                font_key="small_b",
+            )
 
         # Right bottom translucent AI Progression & Benchmark Summary Card
         _draw_panel(self.screen, (W - 404, H - 172, 364, 118), bg=(10, 20, 36), border=ACCENT_TEAL, radius=14, alpha=212)
@@ -1882,6 +1998,6 @@ class WouriShieldApp:
         pygame.quit()
 
 
-def run_game() -> None:
-    app = WouriShieldApp(headless=False)
+def run_game(demo_mode: bool = False, start_level: Optional[int] = None) -> None:
+    app = WouriShieldApp(headless=False, demo_mode=demo_mode, start_level=start_level)
     app.run()

@@ -15,7 +15,9 @@
    - **Window 3**: [README.md](../README.md) and [docs/AI_MODELS.md](AI_MODELS.md) open in editor or browser (for quick visual walkthrough & Q&A code lookups).
    - **Window 4 (optional)**: Terminal ready in the repo root to run `.\.venv\Scripts\python.exe -m unittest discover -s tests -v` live if a juror asks to see the 13 automated tests execute.
 2. **Audio**: Laptop volume around `35–40%` (audible rain ambiance & clear-drain/alert SFX without overpowering your voices; one-click `AUDIO` toggle in the top bar if needed).
-3. **Optional Tier 2 live stage trick**: If you want to showcase the live **ML `T+3` heatmap** right on the map without playing 2 full games on stage, finish a quick Level 1 run *before your slot* and leave the game open with earned Resilience Credits ready to unlock Tier 1 / Tier 2 inside the **AI Lab**. Otherwise, the script below works cleanly from a fresh `0 CR` start.
+3. **One-Click Live Demo Mode (All Options Unlocked)**:
+   - Launch directly with `python main.py --demo` (or click the purple **`LIVE DEMO MODE (UNLOCK ALL)`** button on the Main Menu) to instantly unlock **all AI tiers (`T0 / T1 / T2`), 3 rescue boats, max capacity (`8` seats), `5 AP/turn`, and `2,500 CR`**!
+   - You can even run `python main.py --demo --level 2` to jump straight into **Ndogpassi / Mabanda** ready to hot-swap `T0` vs `T1` vs `T2` and show the live `T+3` ML heatmap (`[M]`) on stage. Click the green button again anytime to reset back to a normal `Tier 0` campaign.
 
 ---
 

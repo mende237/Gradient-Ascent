@@ -18,7 +18,12 @@
 # Play the game (trains & caches the ML flood predictor automatically on first run in ~2s)
 python main.py
 
-# Run all 13 automated unit & UI smoke tests
+# Launch directly in Live Demo Mode (all AI tiers T0/T1/T2, 3 boats, 8 seats & 5 AP unlocked)
+python main.py --demo
+# Optional: jump straight into District 2 (Ndogpassi) with everything unlocked
+python main.py --demo --level 2
+
+# Run all 14 automated unit & UI smoke tests
 python -m unittest discover -s tests -v
 
 # Re-run the autonomous multi-seed AI vs. Baseline evaluation benchmark
