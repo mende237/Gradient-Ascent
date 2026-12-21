@@ -201,12 +201,13 @@ class GameState:
 
         return picked, dropped
 
-    def _move_boat_along_plan(self, boat: Boat, plan: Optional[BoatPlan]) -> None:
+    def _move_boat_along_plan(self, boat: Boat, plan: Optional[BoatPlan]) -> List[Coord]:
         # Handle pickup/dropoff if already standing on target
         self._try_pickup_and_dropoff(boat)
+        traversed: List[Coord] = [boat.pos]
         if plan is None or len(plan.path) <= 1:
             boat.override_target = None
-            return
+            return traversed
 
         budget = boat.moves_per_turn
         step_idx = 1
@@ -222,6 +223,7 @@ class GameState:
             else:
                 boat.facing = "S" if dy > 0 else "N"
             boat.x, boat.y = nx, ny
+            traversed.append((nx, ny))
             budget -= cost
             step_idx += 1
 
@@ -237,20 +239,22 @@ class GameState:
         # Clear override once consumed for the turn
         if boat.override_target is not None and boat.pos == boat.override_target:
             boat.override_target = None
+        return traversed
 
     def execute_turn(self) -> Dict[str, Any]:
         """Execute AI/overridden boat movements, then advance flood physics."""
         if self.finished:
-            return {"finished": True, "lost": 0, "lost_coords": []}
+            return {"finished": True, "lost": 0, "lost_coords": [], "boat_trails": {}}
 
         self.last_events = []
         if self.current_plan is None and self.ai_agent is not None:
             self.refresh_ai_plan()
 
         # 1. Move all boats
+        boat_trails: Dict[int, List[Coord]] = {}
         for boat in self.boats:
             bplan = self.current_plan.boat_plans.get(boat.boat_id) if self.current_plan else None
-            self._move_boat_along_plan(boat, bplan)
+            boat_trails[boat.boat_id] = self._move_boat_along_plan(boat, bplan)
             # Clear single-turn override after execution
             boat.override_target = None
 
@@ -282,6 +286,7 @@ class GameState:
             "lost": lost_now,
             "lost_coords": lost_coords,
             "events": list(self.last_events),
+            "boat_trails": boat_trails,
         }
 
     def _finalize_level(self) -> None:

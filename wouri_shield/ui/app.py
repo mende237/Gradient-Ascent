@@ -16,6 +16,7 @@ from ..eval.benchmark import load_or_run_benchmark, run_benchmark
 from ..i18n import tr
 from .assets import AssetManager
 from .audio import AudioManager
+from .water_fx import WaterFX
 
 W, H = 1280, 720
 
@@ -165,6 +166,14 @@ class WouriShieldApp:
         self.toast_color = ACCENT_CYAN
         self.toast_until = 0.0
 
+        # Smooth 60 FPS water, wave, boat-glide & rain animation engine
+        self.water_fx = WaterFX(
+            cols=int(self.settings["game"]["grid_cols"]),
+            rows=int(self.settings["game"]["grid_rows"]),
+            tile_size=self.TILE_SIZE,
+        )
+        self._last_frame_ts = time.perf_counter()
+
         # Clickable UI hitboxes rebuilt each frame
         self._clickables: List[Tuple[pygame.Rect, Callable[[], None]]] = []
         self.running = True
@@ -301,6 +310,7 @@ class WouriShieldApp:
         )
         self.active_tool = "drain"
         self.selected_boat_id = None
+        self.water_fx.reset(self.game.grid, self.game.boats)
         self.mode = "play"
         music_file = self.game.level_cfg.get("music", "music_gameplay.ogg")
         self.audio.play_music(music_file, volume=0.24)
@@ -326,6 +336,7 @@ class WouriShieldApp:
         self.audio.play_sfx("turn_end")
         prev_saved = self.game.rescued_total
         res = self.game.execute_turn()
+        self.water_fx.trigger_boat_trails(res.get("boat_trails", {}))
         self.selected_boat_id = None
 
         if res["lost"] > 0:
@@ -703,25 +714,21 @@ class WouriShieldApp:
 
         risk_map = plan.risk_heatmap_t3 if (plan and self.show_ml_heatmap) else None
 
+        # Pass 1: Cohesive Base SVG Terrain Tiles
         for y in range(grid.height):
             for x in range(grid.width):
                 tile = grid.tiles[y][x]
                 tx, ty = gx0 + x * TILE, gy0 + y * TILE
                 self.screen.blit(terrain_svg.get(tile.terrain, terrain_svg["urban"]), (tx, ty))
 
-                # Water depth overlay
-                if tile.water > 0.16 and not tile.is_estuary:
-                    ov = pygame.Surface((TILE, TILE), pygame.SRCALPHA)
-                    if tile.water >= 0.72:
-                        ov.fill((8, 92, 148, 175))
-                        pygame.draw.arc(ov, (125, 211, 252, 125), (6, 12, 22, 10), 0.2, 2.9, 2)
-                        pygame.draw.arc(ov, (125, 211, 252, 115), (22, 30, 22, 10), 0.2, 2.9, 2)
-                    elif tile.water >= 0.40:
-                        ov.fill((14, 128, 186, 120))
-                        pygame.draw.arc(ov, (186, 230, 253, 100), (10, 20, 24, 10), 0.2, 2.9, 2)
-                    else:
-                        ov.fill((56, 189, 248, 62))
-                    self.screen.blit(ov, (tx, ty))
+        # Pass 2: Continuous 60-FPS Animated Water, Shoreline Foam, Wave Crests, Glints & Drain Swirls
+        self.water_fx.draw_water_layer(self.screen, gx0, gy0, grid)
+
+        # Pass 3: ML Risk Heatmap, Subtle Gridlines, Buildings, Drains, Dikes & Residents
+        for y in range(grid.height):
+            for x in range(grid.width):
+                tile = grid.tiles[y][x]
+                tx, ty = gx0 + x * TILE, gy0 + y * TILE
 
                 # Tier 2 ML T+3 risk heatmap overlay
                 if risk_map is not None and not tile.is_estuary and not tile.is_high_ground:
@@ -811,21 +818,25 @@ class WouriShieldApp:
                 if bp.target:
                     draw_brackets(bp.target[0], bp.target[1], col)
 
-        # Draw Boats
+        # Pass 4: Boat Wakes + Slanted Rain Streaks & Raindrop Ripples
+        self.water_fx.draw_wakes_and_rain(self.screen, gx0, gy0)
+
+        # Draw Boats with smooth gliding interpolation & gentle water bob
         rot_map = {"N": 0, "E": -90, "S": 180, "W": 90}
         for idx, boat in enumerate(g.boats):
             col = BOAT_COLORS[idx % len(BOAT_COLORS)]
             rot = pygame.transform.rotate(sp_boat, rot_map.get(boat.facing, 0))
-            bx = gx0 + boat.x * TILE + (TILE - rot.get_width()) // 2
-            by = gy0 + boat.y * TILE + (TILE - rot.get_height()) // 2
+            cx, cy = self.water_fx.get_boat_screen_pos(boat, gx0, gy0)
+            bx = int(cx - rot.get_width() / 2)
+            by = int(cy - rot.get_height() / 2)
             if self.selected_boat_id == boat.boat_id:
                 pygame.draw.rect(self.screen, ACCENT_GREEN, (gx0 + boat.x * TILE, gy0 + boat.y * TILE, TILE, TILE), width=3)
             self.screen.blit(rot, (bx, by))
             _draw_pill(
                 self.screen,
                 self.fonts,
-                gx0 + boat.x * TILE - 4,
-                max(gy0, gy0 + boat.y * TILE - 18),
+                int(cx - TILE / 2) - 4,
+                max(gy0, int(cy - TILE / 2) - 18),
                 f"#{boat.boat_id}·{boat.passengers}/{boat.capacity}",
                 (15, 23, 42),
                 col,
@@ -1322,6 +1333,12 @@ class WouriShieldApp:
             self.screen.blit(t, (r.x + 17, r.y + 7))
 
     def render_frame(self) -> None:
+        now = time.perf_counter()
+        dt = max(0.001, min(0.05, now - self._last_frame_ts))
+        self._last_frame_ts = now
+        if self.mode == "play" and self.game is not None:
+            self.water_fx.update(dt, self.game.grid, self.game.boats)
+
         self._clickables.clear()
         if self.mode == "menu":
             self._render_menu()
