@@ -1,4 +1,8 @@
-"""Complete interactive Pygame application for Wouri Shield — Douala Flood Rescue."""
+"""Complete interactive Pygame application for Wouri Shield — Douala Flood Rescue.
+
+Features a large 16x11 panoramic Douala map (~68% of viewport), sleek compact Command Dock,
+Smart-Click ergonomics, 60-FPS water/rain FX, live FR/EN switching, CC0 audio, and F11 fullscreen.
+"""
 
 from __future__ import annotations
 
@@ -21,9 +25,9 @@ from .water_fx import WaterFX
 W, H = 1280, 720
 
 # Tactical Crisis-Command Palette
-BG_DARK = (11, 19, 32)
-PANEL_BG = (18, 30, 48)
-PANEL_ALT = (24, 40, 64)
+BG_DARK = (10, 17, 30)
+PANEL_BG = (17, 28, 46)
+PANEL_ALT = (24, 39, 63)
 PANEL_BORDER = (46, 74, 108)
 TEXT_MAIN = (241, 245, 249)
 TEXT_MUTED = (148, 163, 184)
@@ -49,14 +53,14 @@ def _init_fonts() -> Dict[str, pygame.font.Font]:
         return pygame.font.SysFont(None, size, bold=bold)
 
     return {
-        "hero": f(56, True),
-        "h1": f(30, True),
-        "h2": f(21, True),
-        "h3": f(17, True),
-        "body": f(15, False),
-        "body_b": f(15, True),
-        "small": f(13, False),
-        "small_b": f(13, True),
+        "hero": f(50, True),
+        "h1": f(28, True),
+        "h2": f(20, True),
+        "h3": f(16, True),
+        "body": f(14, False),
+        "body_b": f(14, True),
+        "small": f(12, False),
+        "small_b": f(12, True),
         "tiny": f(11, True),
     }
 
@@ -75,20 +79,21 @@ def _draw_panel(surf, rect, bg=PANEL_BG, border=PANEL_BORDER, radius=12, border_
             pygame.draw.rect(surf, border, r, width=border_w, border_radius=radius)
 
 
-def _draw_pill(surf, fonts, x, y, text, bg, fg=TEXT_MAIN, border=None) -> pygame.Rect:
+def _draw_pill(surf, fonts, x, y, text, bg, fg=TEXT_MAIN, border=None, h=26) -> pygame.Rect:
     t = fonts["small_b"].render(text, True, fg)
-    r = pygame.Rect(x, y, t.get_width() + 20, 26)
-    pygame.draw.rect(surf, bg, r, border_radius=13)
+    r = pygame.Rect(x, y, t.get_width() + 18, h)
+    pygame.draw.rect(surf, bg, r, border_radius=h // 2)
     if border:
-        pygame.draw.rect(surf, border, r, width=1, border_radius=13)
-    surf.blit(t, (r.x + 10, r.y + 4))
+        pygame.draw.rect(surf, border, r, width=1, border_radius=h // 2)
+    surf.blit(t, (r.x + 9, r.centery - t.get_height() // 2))
     return r
 
 
-def _draw_wrapped(surf, font, text, color, x, y, max_w, line_h=18) -> int:
+def _draw_wrapped(surf, font, text, color, x, y, max_w, line_h=16, max_lines=10) -> int:
     words = text.split(" ")
     line = ""
     cy = y
+    lines = 0
     for w in words:
         test = f"{line} {w}".strip()
         if font.size(test)[0] <= max_w:
@@ -97,8 +102,11 @@ def _draw_wrapped(surf, font, text, color, x, y, max_w, line_h=18) -> int:
             if line:
                 surf.blit(font.render(line, True, color), (x, cy))
                 cy += line_h
+                lines += 1
+                if lines >= max_lines:
+                    return cy
             line = w
-    if line:
+    if line and lines < max_lines:
         surf.blit(font.render(line, True, color), (x, cy))
         cy += line_h
     return cy
@@ -120,17 +128,23 @@ def _draw_dashed_line(surf, color, p1, p2, width=4, dash=8, gap=6):
 
 
 class WouriShieldApp:
-    """Interactive 5-screen Pygame application for Wouri Shield."""
+    """Interactive 5-screen Pygame application with panoramic 16x11 map and smart ergonomics."""
 
-    GRID_X0 = 24
-    GRID_Y0 = 72
-    TILE_SIZE = 50
+    # Large panoramic 16x11 map: 864 x 594 px (~68% of 1280px viewport!)
+    GRID_X0 = 16
+    GRID_Y0 = 62
+    TILE_SIZE = 54
 
     def __init__(self, headless: bool = False) -> None:
         pygame.init()
-        flags = 0
-        self.screen = pygame.display.set_mode((W, H), flags)
+        self.headless = headless
+        self.is_fullscreen = False
+        flags = 0 if headless else pygame.RESIZABLE
+        self.window = pygame.display.set_mode((W, H), flags)
+        self.screen = pygame.Surface((W, H))  # Fixed crisp 1280x720 virtual canvas
         pygame.display.set_caption("Wouri Shield — Douala Flood Rescue (Gradient Ascent)")
+
+        self._view_rect = pygame.Rect(0, 0, W, H)
         self.clock = pygame.time.Clock()
         self.fonts = _init_fonts()
         self.assets = AssetManager()
@@ -153,8 +167,8 @@ class WouriShieldApp:
         self.last_summary: Optional[LevelSummary] = None
         self.benchmark_data: Dict[str, Any] = load_or_run_benchmark(num_seeds=10)
 
-        # Gameplay interaction state
-        self.active_tool = "drain"  # dike | drain | override
+        # Gameplay interaction state (defaults to SMART CLICK for effortless ergonomics!)
+        self.active_tool = "smart"  # smart | dike | drain | override
         self.selected_boat_id: Optional[int] = None
         self.show_ml_heatmap = True
         self.show_ai_paths = True
@@ -172,7 +186,7 @@ class WouriShieldApp:
         self.toast_color = ACCENT_CYAN
         self.toast_until = 0.0
 
-        # Smooth 60 FPS water, wave, boat-glide & rain animation engine
+        # Smooth 60-FPS procedural water, wave, boat-glide & Douala rain animation engine
         self.water_fx = WaterFX(
             cols=int(self.settings["game"]["grid_cols"]),
             rows=int(self.settings["game"]["grid_rows"]),
@@ -183,21 +197,47 @@ class WouriShieldApp:
         # Clickable UI hitboxes rebuilt each frame
         self._clickables: List[Tuple[pygame.Rect, Callable[[], None]]] = []
         self.running = True
-
-        # Precompute dark gradient scrim for Main Menu once
         self._menu_scrim = self._build_menu_scrim()
         self.audio.play_music("music_menu.mp3")
 
     def _build_menu_scrim(self) -> pygame.Surface:
         scrim = pygame.Surface((W, H), pygame.SRCALPHA)
         for x in range(W):
-            t = max(0.0, min(1.0, 1.0 - (x - 160) / 680.0))
-            alpha = int(225 * (t ** 1.3))
-            pygame.draw.line(scrim, (8, 15, 28, alpha), (x, 0), (x, H))
-        for y in range(H - 90, H):
-            alpha = int(170 * ((y - (H - 90)) / 90.0))
-            pygame.draw.line(scrim, (8, 15, 28, alpha), (0, y), (W, y))
+            t = max(0.0, min(1.0, 1.0 - (x - 140) / 620.0))
+            alpha = int(210 * (t ** 1.25))
+            pygame.draw.line(scrim, (7, 13, 24, alpha), (x, 0), (x, H))
+        for y in range(H - 85, H):
+            alpha = int(175 * ((y - (H - 85)) / 85.0))
+            pygame.draw.line(scrim, (7, 13, 24, alpha), (0, y), (W, y))
         return scrim
+
+    # ------------------------------------------------------------------
+    # Display Scaling & Coordinate Mapping (Resizable + F11 Fullscreen)
+    # ------------------------------------------------------------------
+    def _update_viewport(self) -> None:
+        ww, wh = self.window.get_size()
+        scale = min(ww / W, wh / H)
+        vw, vh = max(1, int(W * scale)), max(1, int(H * scale))
+        self._view_rect = pygame.Rect((ww - vw) // 2, (wh - vh) // 2, vw, vh)
+
+    def _mouse_canvas_pos(self, raw_pos: Optional[Tuple[int, int]] = None) -> Tuple[int, int]:
+        mx, my = raw_pos if raw_pos is not None else pygame.mouse.get_pos()
+        vr = self._view_rect
+        if vr.w <= 0 or vr.h <= 0:
+            return mx, my
+        cx = int((mx - vr.x) * W / vr.w)
+        cy = int((my - vr.y) * H / vr.h)
+        return cx, cy
+
+    def toggle_fullscreen(self) -> None:
+        if self.headless:
+            return
+        self.is_fullscreen = not self.is_fullscreen
+        if self.is_fullscreen:
+            self.window = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+        else:
+            self.window = pygame.display.set_mode((W, H), pygame.RESIZABLE)
+        self._update_viewport()
 
     @property
     def lang(self) -> str:
@@ -206,7 +246,7 @@ class WouriShieldApp:
     def _t(self, key: str, **kwargs) -> Any:
         return tr(self.lang, key, **kwargs)
 
-    def _toast(self, msg: str, color=ACCENT_CYAN, duration: float = 2.8) -> None:
+    def _toast(self, msg: str, color=ACCENT_CYAN, duration: float = 2.6) -> None:
         self.toast_text = msg
         self.toast_color = color
         self.toast_until = time.time() + duration
@@ -220,41 +260,56 @@ class WouriShieldApp:
         border=PANEL_BORDER,
         text_col=TEXT_MAIN,
         subtext: Optional[str] = None,
+        icon: Optional[pygame.Surface] = None,
         radius: int = 10,
         font_key: str = "h3",
         enabled: bool = True,
     ) -> pygame.Rect:
         r = pygame.Rect(rect)
-        mx, my = pygame.mouse.get_pos()
+        mx, my = self._mouse_canvas_pos()
         hovered = enabled and r.collidepoint(mx, my)
-        draw_bg = tuple(min(255, c + 16) for c in bg) if hovered else bg
-        draw_bd = tuple(min(255, c + 25) for c in border) if hovered else border
+        draw_bg = tuple(min(255, c + 18) for c in bg) if hovered else bg
+        draw_bd = tuple(min(255, c + 30) for c in border) if hovered else border
         pygame.draw.rect(self.screen, draw_bg, r, border_radius=radius)
         pygame.draw.rect(self.screen, draw_bd, r, width=2, border_radius=radius)
+
+        text_x = r.x + 12
+        if icon is not None:
+            ix = r.x + 10
+            iy = r.centery - icon.get_height() // 2
+            self.screen.blit(icon, (ix, iy))
+            text_x = ix + icon.get_width() + 10
+
         if subtext:
             t1 = self.fonts[font_key].render(text, True, text_col)
             t2 = self.fonts["small"].render(subtext, True, TEXT_MUTED if text_col == TEXT_MAIN else (255, 240, 220))
-            self.screen.blit(t1, (r.x + 14, r.y + 10))
-            self.screen.blit(t2, (r.x + 14, r.y + 34))
+            total_h = t1.get_height() + t2.get_height() + 2
+            top_y = r.centery - total_h // 2
+            self.screen.blit(t1, (text_x, top_y))
+            self.screen.blit(t2, (text_x, top_y + t1.get_height() + 2))
         else:
             t1 = self.fonts[font_key].render(text, True, text_col)
-            self.screen.blit(t1, (r.centerx - t1.get_width() // 2, r.centery - t1.get_height() // 2))
+            if icon is not None:
+                self.screen.blit(t1, (text_x, r.centery - t1.get_height() // 2))
+            else:
+                self.screen.blit(t1, (r.centerx - t1.get_width() // 2, r.centery - t1.get_height() // 2))
+
         if enabled:
             self._clickables.append((r, callback))
         return r
 
     def _draw_top_utilities(self) -> None:
         # FR / EN toggle pill
-        lang_r = pygame.Rect(W - 295, 14, 118, 32)
-        _draw_panel(self.screen, lang_r, bg=(15, 25, 42), border=ACCENT_CYAN, radius=16, border_w=1, alpha=230)
+        lang_r = pygame.Rect(W - 324, 12, 108, 30)
+        _draw_panel(self.screen, lang_r, bg=(14, 24, 40), border=ACCENT_CYAN, radius=15, border_w=1, alpha=235)
         if self.lang == "fr":
-            pygame.draw.rect(self.screen, ACCENT_CYAN, (lang_r.x + 4, lang_r.y + 4, 52, 24), border_radius=12)
-            self.screen.blit(self.fonts["small_b"].render("FR", True, BG_DARK), (lang_r.x + 21, lang_r.y + 7))
-            self.screen.blit(self.fonts["small_b"].render("EN", True, TEXT_MUTED), (lang_r.x + 76, lang_r.y + 7))
+            pygame.draw.rect(self.screen, ACCENT_CYAN, (lang_r.x + 3, lang_r.y + 3, 49, 24), border_radius=12)
+            self.screen.blit(self.fonts["small_b"].render("FR", True, BG_DARK), (lang_r.x + 20, lang_r.y + 7))
+            self.screen.blit(self.fonts["small_b"].render("EN", True, TEXT_MUTED), (lang_r.x + 71, lang_r.y + 7))
         else:
-            pygame.draw.rect(self.screen, ACCENT_CYAN, (lang_r.x + 60, lang_r.y + 4, 54, 24), border_radius=12)
-            self.screen.blit(self.fonts["small_b"].render("FR", True, TEXT_MUTED), (lang_r.x + 21, lang_r.y + 7))
-            self.screen.blit(self.fonts["small_b"].render("EN", True, BG_DARK), (lang_r.x + 76, lang_r.y + 7))
+            pygame.draw.rect(self.screen, ACCENT_CYAN, (lang_r.x + 54, lang_r.y + 3, 51, 24), border_radius=12)
+            self.screen.blit(self.fonts["small_b"].render("FR", True, TEXT_MUTED), (lang_r.x + 20, lang_r.y + 7))
+            self.screen.blit(self.fonts["small_b"].render("EN", True, BG_DARK), (lang_r.x + 71, lang_r.y + 7))
 
         def toggle_lang():
             self.campaign.language = "fr" if self.campaign.language == "en" else "en"
@@ -263,20 +318,27 @@ class WouriShieldApp:
         self._clickables.append((lang_r, toggle_lang))
 
         # Audio toggle pill
-        aud_r = pygame.Rect(W - 165, 14, 145, 32)
-        _draw_panel(self.screen, aud_r, bg=(15, 25, 42), border=PANEL_BORDER, radius=16, border_w=1, alpha=230)
+        aud_r = pygame.Rect(W - 208, 12, 134, 30)
+        _draw_panel(self.screen, aud_r, bg=(14, 24, 40), border=PANEL_BORDER, radius=15, border_w=1, alpha=235)
         on = self.audio.enabled
-        pygame.draw.circle(self.screen, ACCENT_GREEN if on else ACCENT_RED, (aud_r.x + 18, aud_r.centery), 5)
+        pygame.draw.circle(self.screen, ACCENT_GREEN if on else ACCENT_RED, (aud_r.x + 16, aud_r.centery), 5)
         lbl = self._t("audio_on") if on else self._t("audio_off")
-        self.screen.blit(self.fonts["small_b"].render(lbl, True, TEXT_MAIN), (aud_r.x + 32, aud_r.y + 7))
+        self.screen.blit(self.fonts["small_b"].render(lbl, True, TEXT_MAIN), (aud_r.x + 28, aud_r.y + 7))
 
         def toggle_audio():
             self.campaign.audio_enabled = self.audio.toggle()
 
         self._clickables.append((aud_r, toggle_audio))
 
+        # Fullscreen [F11] toggle pill
+        fs_r = pygame.Rect(W - 66, 12, 50, 30)
+        _draw_panel(self.screen, fs_r, bg=(14, 24, 40), border=ACCENT_AMBER if self.is_fullscreen else PANEL_BORDER, radius=15, border_w=1, alpha=235)
+        ft = self.fonts["tiny"].render(self._t("btn_full"), True, ACCENT_AMBER if self.is_fullscreen else TEXT_MUTED)
+        self.screen.blit(ft, (fs_r.centerx - ft.get_width() // 2, fs_r.centery - ft.get_height() // 2))
+        self._clickables.append((fs_r, self.toggle_fullscreen))
+
     # ------------------------------------------------------------------
-    # Transitions & Actions
+    # Navigation & Gameplay Actions
     # ------------------------------------------------------------------
     def go_menu(self) -> None:
         self.audio.play_sfx("click")
@@ -314,7 +376,7 @@ class WouriShieldApp:
             ai_agent=ai,
             seed=42 + level_number * 100,
         )
-        self.active_tool = "drain"
+        self.active_tool = "smart"
         self.selected_boat_id = None
         self.auto_paused = False
         self.turn_timer = self.auto_flood_interval
@@ -324,7 +386,7 @@ class WouriShieldApp:
         self.audio.play_music(music_file, volume=0.24)
         self.audio.set_rain(True)
         self._toast(
-            f"{self.game.level_cfg['name_en']} — {self._t('turn_pill', cur=1, max=self.game.max_turns)}",
+            f"{self.game.level_cfg[f'name_{self.lang}']} — {self._t('turn_pill', cur=1, max=self.game.max_turns)}",
             ACCENT_CYAN,
             2.2,
         )
@@ -369,155 +431,215 @@ class WouriShieldApp:
             self.audio.set_rain(False)
             self.mode = "results"
 
+    def _preview_tile_action(self, gx: int, gy: int) -> Tuple[str, Optional[int], bool, str]:
+        """Determine what clicking (gx, gy) will do under the active tool (for crisp live UX feedback).
+        Returns (action_kind, boat_id_or_None, is_valid, hint_text).
+        """
+        assert self.game is not None
+        g = self.game
+        grid = g.grid
+        clicked_boat = next((b for b in g.boats if b.pos == (gx, gy)), None)
+
+        if self.active_tool == "smart":
+            if self.selected_boat_id is not None:
+                if clicked_boat is not None and clicked_boat.boat_id != self.selected_boat_id:
+                    return "select_boat", clicked_boat.boat_id, True, self._t("hint_select_boat", id=clicked_boat.boat_id)
+                ok = g.ap > 0
+                return "redirect", self.selected_boat_id, ok, self._t("hint_redirect_boat", id=self.selected_boat_id)
+            if clicked_boat is not None:
+                return "select_boat", clicked_boat.boat_id, True, self._t("hint_select_boat", id=clicked_boat.boat_id)
+            if grid.can_clear_drain(gx, gy):
+                return "drain", None, g.ap > 0, self._t("hint_clear_drain")
+            if grid.can_place_dike(gx, gy):
+                return "dike", None, g.ap > 0, self._t("hint_place_dike")
+            return "none", None, False, self._t("hint_invalid")
+
+        if self.active_tool == "dike":
+            ok = g.ap > 0 and grid.can_place_dike(gx, gy)
+            return "dike", None, ok, self._t("hint_place_dike") if ok else self._t("hint_invalid")
+
+        if self.active_tool == "drain":
+            ok = g.ap > 0 and grid.can_clear_drain(gx, gy)
+            return "drain", None, ok, self._t("hint_clear_drain") if ok else self._t("hint_invalid")
+
+        # override tool
+        if self.selected_boat_id is not None:
+            if clicked_boat is not None and clicked_boat.boat_id != self.selected_boat_id:
+                return "select_boat", clicked_boat.boat_id, True, self._t("hint_select_boat", id=clicked_boat.boat_id)
+            return "redirect", self.selected_boat_id, g.ap > 0, self._t("hint_redirect_boat", id=self.selected_boat_id)
+        if clicked_boat is not None:
+            return "select_boat", clicked_boat.boat_id, True, self._t("hint_select_boat", id=clicked_boat.boat_id)
+        if len(g.boats) == 1:
+            return "redirect", g.boats[0].boat_id, g.ap > 0, self._t("hint_redirect_boat", id=g.boats[0].boat_id)
+        return "none", None, False, self._t("override_pick_boat")
+
     def _handle_grid_click(self, gx: int, gy: int) -> None:
         if self.game is None or self.game.finished:
             return
-        if self.active_tool == "dike":
+        kind, bid, valid, _ = self._preview_tile_action(gx, gy)
+        if kind == "select_boat" and bid is not None:
+            self.selected_boat_id = bid
+            self.audio.play_sfx("select")
+            self._toast(self._t("override_pick_target", id=bid), ACCENT_CYAN, 2.4)
+        elif kind == "redirect" and bid is not None:
+            ok, reason = self.game.action_override_boat(bid, (gx, gy))
+            if ok:
+                self.audio.play_sfx("override")
+                self._toast(f"Boat #{bid} -> ({gx},{gy})!", ACCENT_AMBER, 2.0)
+                self.selected_boat_id = None
+            else:
+                self.audio.play_sfx("alert")
+                self._toast("No AP left!" if reason == "no_ap" else "Invalid target.", ACCENT_RED, 1.8)
+        elif kind == "drain":
+            ok, reason = self.game.action_clear_drain(gx, gy)
+            if ok:
+                self.audio.play_sfx("clear_drain")
+                self._toast(f"Drain cleared at ({gx},{gy})!", ACCENT_TEAL, 2.0)
+            else:
+                self.audio.play_sfx("alert")
+                self._toast("No AP left!" if reason == "no_ap" else "Click a red clogged drain!", ACCENT_RED, 1.8)
+        elif kind == "dike":
             ok, reason = self.game.action_place_dike(gx, gy)
             if ok:
                 self.audio.play_sfx("build_dike")
                 self._toast(f"Sandbag dike placed at ({gx},{gy})!", ACCENT_AMBER, 1.8)
             else:
                 self.audio.play_sfx("alert")
-                self._toast("No AP left!" if reason == "no_ap" else "Cannot place dike on this tile.", ACCENT_RED, 1.8)
-        elif self.active_tool == "drain":
-            ok, reason = self.game.action_clear_drain(gx, gy)
-            if ok:
-                self.audio.play_sfx("clear_drain")
-                self._toast(f"Drain cleared at ({gx},{gy}) — water receding!", ACCENT_TEAL, 2.0)
-            else:
-                self.audio.play_sfx("alert")
-                self._toast("No AP left!" if reason == "no_ap" else "Click a red clogged storm drain!", ACCENT_RED, 1.8)
-        elif self.active_tool == "override":
-            # Check if clicked on a boat first
-            clicked_boat = next((b for b in self.game.boats if b.pos == (gx, gy)), None)
-            if self.selected_boat_id is None:
-                if clicked_boat is not None:
-                    self.selected_boat_id = clicked_boat.boat_id
-                    self.audio.play_sfx("select")
-                    self._toast(self._t("override_pick_target", id=clicked_boat.boat_id), ACCENT_CYAN, 2.5)
-                elif len(self.game.boats) == 1:
-                    # Convenience: with 1 boat, clicking directly on any target redirects Boat #1!
-                    ok, reason = self.game.action_override_boat(self.game.boats[0].boat_id, (gx, gy))
-                    if ok:
-                        self.audio.play_sfx("override")
-                        self._toast(f"Boat #1 redirected to ({gx},{gy})!", ACCENT_AMBER, 2.0)
-                    else:
-                        self.audio.play_sfx("alert")
-                        self._toast("No AP left!", ACCENT_RED, 1.8)
-                else:
-                    self.audio.play_sfx("select")
-                    self._toast(self._t("override_pick_boat"), ACCENT_AMBER, 2.5)
-            else:
-                if clicked_boat is not None and clicked_boat.boat_id != self.selected_boat_id:
-                    self.selected_boat_id = clicked_boat.boat_id
-                    self.audio.play_sfx("select")
-                    self._toast(self._t("override_pick_target", id=clicked_boat.boat_id), ACCENT_CYAN, 2.5)
-                else:
-                    ok, reason = self.game.action_override_boat(self.selected_boat_id, (gx, gy))
-                    if ok:
-                        self.audio.play_sfx("override")
-                        self._toast(f"Boat #{self.selected_boat_id} redirected to ({gx},{gy})!", ACCENT_AMBER, 2.0)
-                        self.selected_boat_id = None
-                    else:
-                        self.audio.play_sfx("alert")
-                        self._toast("No AP left!", ACCENT_RED, 1.8)
+                self._toast("No AP left!" if reason == "no_ap" else "Cannot place dike here.", ACCENT_RED, 1.8)
+        else:
+            self.audio.play_sfx("alert")
+            self._toast(self._t("hint_invalid"), ACCENT_RED, 1.4)
 
     # ------------------------------------------------------------------
-    # Renderers for all 5 screens
+    # 1. IMPROVED MAIN MENU (Glass Command Card + Direct Shortcuts)
     # ------------------------------------------------------------------
     def _render_menu(self) -> None:
         self.screen.blit(self.assets.image("menu_bg_douala.png", (W, H)), (0, 0))
         self.screen.blit(self._menu_scrim, (0, 0))
         self._draw_top_utilities()
 
-        lx = 68
-        _draw_pill(self.screen, self.fonts, lx, 84, self._t("badge_douala"), (15, 42, 62), ACCENT_CYAN, ACCENT_CYAN)
-        self.screen.blit(self.fonts["hero"].render("WOURI SHIELD", True, TEXT_MAIN), (lx, 126))
-        self.screen.blit(self.fonts["h2"].render(self._t("subtitle"), True, ACCENT_AMBER), (lx, 196))
-        _draw_wrapped(self.screen, self.fonts["body"], self._t("menu_desc"), (215, 225, 238), lx, 234, 465, 21)
+        # Sleek frosted glass Left Command Panel
+        px, py, pw, ph = 46, 54, 444, 608
+        _draw_panel(self.screen, (px, py, pw, ph), bg=(10, 19, 34), border=(56, 94, 134), radius=18, border_w=2, alpha=218)
 
-        bw, bh = 365, 58
-        by = 324
+        lx = px + 28
+        cw = pw - 56
+        _draw_pill(self.screen, self.fonts, lx, py + 24, self._t("badge_douala"), (15, 44, 66), ACCENT_CYAN, ACCENT_CYAN)
+        self.screen.blit(self.fonts["hero"].render("WOURI SHIELD", True, TEXT_MAIN), (lx, py + 62))
+        self.screen.blit(self.fonts["h3"].render(self._t("subtitle"), True, ACCENT_AMBER), (lx, py + 124))
+        _draw_wrapped(self.screen, self.fonts["body"], self._t("menu_desc"), (215, 225, 238), lx, py + 154, cw, 20)
+
+        # Compact Campaign Progress Strip inside glass card
         next_lvl = min(3, max(self.campaign.completed_levels.keys(), default=0) + 1)
         has_prog = bool(self.campaign.completed_levels) or self.campaign.credits > 0
-        start_lbl = self._t("btn_continue") if has_prog else self._t("btn_start")
+        _draw_panel(self.screen, (lx, py + 230, cw, 44), bg=(16, 30, 50), border=PANEL_BORDER, radius=10, border_w=1)
+        stat_txt = f"AI: Tier {self.campaign.equipped_ai_tier}  ·  Districts: {len(self.campaign.completed_levels)}/3  ·  {self.campaign.credits:,} CR"
+        self.screen.blit(self.fonts["small_b"].render(stat_txt, True, ACCENT_TEAL), (lx + 14, py + 244))
+
+        # Clean Ergonomic Menu Buttons with SVG icons
+        boat_ic = self.assets.svg("boat", (28, 28))
+        shelter_ic = self.assets.svg("shelter", (24, 24))
+        dike_ic = self.assets.svg("dike", (24, 24))
+
+        by = py + 290
         lvl_cfg = self.levels[next_lvl - 1]
-        start_sub = f"Level {next_lvl}: {lvl_cfg['name_en']}  ·  Tier {self.campaign.equipped_ai_tier} AI"
+        start_lbl = self._t("btn_continue") if has_prog else self._t("btn_start")
+        start_sub = f"Lvl {next_lvl}: {lvl_cfg[f'name_{self.lang}']}  ·  Tier {self.campaign.equipped_ai_tier} AI"
 
         self._register_btn(
-            (lx, by, bw, bh),
+            (lx, by, cw, 62),
             start_lbl,
             lambda: self.start_level(next_lvl),
             bg=ACCENT_ORANGE,
             border=(253, 186, 116),
             text_col=(255, 255, 255),
             subtext=start_sub,
+            icon=boat_ic,
+            font_key="h3",
         )
+
+        # Paired 2-column row: District Select + AI Lab Shop
+        half = (cw - 12) // 2
         self._register_btn(
-            (lx, by + 72, bw, 46),
+            (lx, by + 76, half, 50),
             self._t("btn_districts"),
             self.go_districts,
-            bg=(18, 34, 56),
+            bg=(18, 36, 58),
             border=ACCENT_CYAN,
-            font_key="body_b",
+            icon=shelter_ic,
+            font_key="small_b",
         )
         self._register_btn(
-            (lx, by + 130, bw, 46),
-            self._t("btn_benchmark"),
-            self.go_benchmark_view,
-            bg=(18, 34, 56),
+            (lx + half + 12, by + 76, half, 50),
+            self._t("btn_ai_lab"),
+            self.go_shop,
+            bg=(34, 24, 58),
             border=ACCENT_PURPLE,
-            font_key="body_b",
-        )
-        self._register_btn(
-            (lx, by + 188, bw, 46),
-            self._t("btn_howto"),
-            lambda: setattr(self, "show_howto", True),
-            bg=(18, 34, 56),
-            border=PANEL_BORDER,
-            font_key="body_b",
-        )
-        self._register_btn(
-            (lx, by + 246, 170, 42),
-            self._t("btn_quit"),
-            lambda: setattr(self, "running", False),
-            bg=(30, 20, 32),
-            border=(120, 50, 60),
-            text_col=(248, 180, 180),
+            text_col=(233, 213, 255),
+            icon=dike_ic,
             font_key="small_b",
         )
 
-        # Right bottom AI progression card
-        _draw_panel(self.screen, (W - 405, H - 182, 355, 122), bg=(10, 20, 36), border=ACCENT_TEAL, radius=12, alpha=215)
-        self.screen.blit(self.fonts["small_b"].render(self._t("ai_prog_title"), True, ACCENT_TEAL), (W - 385, H - 168))
-        _draw_wrapped(self.screen, self.fonts["small"], self._t("ai_prog_desc"), TEXT_MAIN, W - 385, H - 142, 315, 18)
+        # Full-width M3 AI Benchmark button (1-click access for jury demo!)
+        self._register_btn(
+            (lx, by + 138, cw, 48),
+            self._t("btn_benchmark"),
+            self.go_benchmark_view,
+            bg=(22, 32, 56),
+            border=ACCENT_TEAL,
+            text_col=(153, 246, 228),
+            font_key="body_b",
+        )
+
+        # Paired bottom utility row: How to Play + Quit
+        self._register_btn(
+            (lx, by + 198, cw - 120, 44),
+            self._t("btn_howto"),
+            lambda: setattr(self, "show_howto", True),
+            bg=(18, 32, 52),
+            border=PANEL_BORDER,
+            font_key="small_b",
+        )
+        self._register_btn(
+            (lx + cw - 108, by + 198, 108, 44),
+            self._t("btn_quit"),
+            lambda: setattr(self, "running", False),
+            bg=(38, 18, 28),
+            border=(140, 54, 68),
+            text_col=(252, 165, 165),
+            font_key="small_b",
+        )
+
+        # Right bottom translucent AI Progression & Benchmark Summary Card
+        _draw_panel(self.screen, (W - 404, H - 172, 364, 118), bg=(10, 20, 36), border=ACCENT_TEAL, radius=14, alpha=212)
+        self.screen.blit(self.fonts["small_b"].render(self._t("ai_prog_title"), True, ACCENT_TEAL), (W - 384, H - 158))
+        _draw_wrapped(self.screen, self.fonts["small"], self._t("ai_prog_desc"), TEXT_MAIN, W - 384, H - 134, 324, 17)
         self.screen.blit(
             self.fonts["tiny"].render(
-                f"M3 Benchmark R²={self.benchmark_data.get('ml_predictor_r2', 0.99):.3f} · SVG + CC0 Audio",
+                f"M3 Benchmark ML R² = {self.benchmark_data.get('ml_predictor_r2', 0.99):.3f} · 16x11 SVG Map · CC0 Audio",
                 True,
                 TEXT_MUTED,
             ),
-            (W - 385, H - 78),
+            (W - 384, H - 74),
         )
 
-        self.screen.blit(self.fonts["small"].render(self._t("footer_credits"), True, (203, 213, 225)), (lx, H - 34))
+        self.screen.blit(self.fonts["small"].render(self._t("footer_credits"), True, (203, 213, 225)), (px, H - 34))
 
         if self.show_howto:
             self._render_howto_modal()
 
     def _render_howto_modal(self) -> None:
         ov = pygame.Surface((W, H), pygame.SRCALPHA)
-        ov.fill((5, 10, 18, 195))
+        ov.fill((5, 10, 18, 200))
         self.screen.blit(ov, (0, 0))
         mw, mh = 860, 470
         mx, my = (W - mw) // 2, (H - mh) // 2
         _draw_panel(self.screen, (mx, my, mw, mh), bg=(16, 28, 46), border=ACCENT_CYAN, radius=16)
         self.screen.blit(self.fonts["h2"].render(self._t("howto_title"), True, ACCENT_AMBER), (mx + 28, my + 24))
 
-        cy = my + 74
+        cy = my + 72
         for line in self._t("howto_lines"):
-            cy = _draw_wrapped(self.screen, self.fonts["body"], line, TEXT_MAIN, mx + 28, cy, mw - 56, 22) + 12
+            cy = _draw_wrapped(self.screen, self.fonts["body"], line, TEXT_MAIN, mx + 28, cy, mw - 56, 21) + 12
 
         self._clickables.clear()
         self._register_btn(
@@ -530,21 +652,24 @@ class WouriShieldApp:
             font_key="body_b",
         )
 
+    # ------------------------------------------------------------------
+    # 2. DISTRICT SELECT & MISSION BRIEFING
+    # ------------------------------------------------------------------
     def _render_districts(self) -> None:
         self.screen.fill(BG_DARK)
         for x in range(0, W, 40):
-            pygame.draw.line(self.screen, (16, 27, 44), (x, 0), (x, H))
+            pygame.draw.line(self.screen, (15, 25, 42), (x, 0), (x, H))
         for y in range(0, H, 40):
-            pygame.draw.line(self.screen, (16, 27, 44), (0, y), (W, y))
+            pygame.draw.line(self.screen, (15, 25, 42), (0, y), (W, y))
 
-        _draw_panel(self.screen, (0, 0, W, 64), bg=(14, 24, 40), border=PANEL_BORDER, radius=0, border_w=1)
-        self.screen.blit(self.fonts["h1"].render(self._t("select_header"), True, TEXT_MAIN), (28, 15))
+        _draw_panel(self.screen, (0, 0, W, 56), bg=(14, 24, 40), border=PANEL_BORDER, radius=0, border_w=1)
+        self.screen.blit(self.fonts["h1"].render(self._t("select_header"), True, TEXT_MAIN), (24, 12))
         self._draw_top_utilities()
 
-        card_w, card_h = 382, 434
-        gap = 26
+        card_w, card_h = 386, 440
+        gap = 24
         start_x = (W - (3 * card_w + 2 * gap)) // 2
-        cy = 96
+        cy = 84
 
         clinic_ico = self.assets.svg("clinic", (30, 30))
         drain_ico = self.assets.svg("drain_clogged", (30, 30))
@@ -554,9 +679,8 @@ class WouriShieldApp:
             lnum = int(lvl["number"])
             x = start_x + idx * (card_w + gap)
             is_sel = lnum == self.selected_level
-            border = ACCENT_AMBER if is_sel else PANEL_BORDER
             card_r = pygame.Rect(x, cy, card_w, card_h)
-            _draw_panel(self.screen, card_r, bg=PANEL_BG, border=border, radius=14, border_w=3 if is_sel else 2)
+            _draw_panel(self.screen, card_r, bg=PANEL_BG, border=ACCENT_AMBER if is_sel else PANEL_BORDER, radius=14, border_w=3 if is_sel else 2)
 
             def _select_this(n=lnum):
                 self.selected_level = n
@@ -564,60 +688,51 @@ class WouriShieldApp:
 
             self._clickables.append((card_r, _select_this))
 
-            # Mini preview block
-            map_r = pygame.Rect(x + 16, cy + 16, card_w - 32, 128)
+            map_r = pygame.Rect(x + 16, cy + 16, card_w - 32, 130)
             pygame.draw.rect(self.screen, (12, 34, 54), map_r, border_radius=10)
             w_lvl = 0.35 + idx * 0.28
-            for gx in range(10):
+            for gx in range(11):
                 for gy in range(4):
-                    cell = pygame.Rect(map_r.x + 10 + gx * 33, map_r.y + 10 + gy * 27, 30, 24)
-                    fv = max(0.0, w_lvl - gx * 0.04 + (0.16 if gy > 1 else -0.05))
+                    cell = pygame.Rect(map_r.x + 8 + gx * 31, map_r.y + 10 + gy * 27, 28, 24)
+                    fv = max(0.0, w_lvl - gx * 0.035 + (0.16 if gy > 1 else -0.05))
                     col = (24, 92, 148) if fv > 0.55 else ((38, 114, 96) if fv < 0.30 else (36, 74, 110))
                     pygame.draw.rect(self.screen, col, cell, border_radius=4)
             self.screen.blit(shelter_ico, (map_r.x + 26, map_r.y + 18))
-            self.screen.blit(clinic_ico, (map_r.x + 160, map_r.y + 58))
-            self.screen.blit(drain_ico, (map_r.x + 266, map_r.y + 48))
+            self.screen.blit(clinic_ico, (map_r.x + 162, map_r.y + 58))
+            self.screen.blit(drain_ico, (map_r.x + 270, map_r.y + 48))
 
             if lnum in self.campaign.completed_levels:
-                st_txt = self._t("status_done", pct=self.campaign.completed_levels[lnum])
-                st_col = ACCENT_GREEN
+                st_txt, st_col = self._t("status_done", pct=self.campaign.completed_levels[lnum]), ACCENT_GREEN
             elif lnum == 3:
-                st_txt = self._t("status_hard")
-                st_col = ACCENT_RED
+                st_txt, st_col = self._t("status_hard"), ACCENT_RED
             else:
-                st_txt = self._t("status_active")
-                st_col = ACCENT_AMBER
-            _draw_pill(self.screen, self.fonts, map_r.x + 10, map_r.y + 92, st_txt, (12, 22, 36), st_col, st_col)
+                st_txt, st_col = self._t("status_active"), ACCENT_AMBER
+            _draw_pill(self.screen, self.fonts, map_r.x + 10, map_r.y + 94, st_txt, (12, 22, 36), st_col, st_col)
 
-            self.screen.blit(self.fonts["small_b"].render(self._t("level_n", n=lnum), True, ACCENT_CYAN), (x + 18, cy + 158))
-            self.screen.blit(self.fonts["h2"].render(lvl[f"name_{self.lang}"], True, TEXT_MAIN), (x + 18, cy + 180))
-            threat_col = [ACCENT_GREEN, ACCENT_AMBER, ACCENT_RED][idx]
-            self.screen.blit(self.fonts["body_b"].render(lvl[f"threat_{self.lang}"], True, threat_col), (x + 18, cy + 210))
+            self.screen.blit(self.fonts["small_b"].render(self._t("level_n", n=lnum), True, ACCENT_CYAN), (x + 18, cy + 160))
+            self.screen.blit(self.fonts["h2"].render(lvl[f"name_{self.lang}"], True, TEXT_MAIN), (x + 18, cy + 182))
+            self.screen.blit(self.fonts["body_b"].render(lvl[f"threat_{self.lang}"], True, [ACCENT_GREEN, ACCENT_AMBER, ACCENT_RED][idx]), (x + 18, cy + 212))
 
-            _draw_panel(self.screen, (x + 18, cy + 242, card_w - 36, 40), bg=PANEL_ALT, border=PANEL_BORDER, radius=8, border_w=1)
-            self.screen.blit(self.fonts["small_b"].render(self._t("duration", n=lvl["max_turns"]), True, TEXT_MAIN), (x + 28, cy + 254))
-            self.screen.blit(self.fonts["small_b"].render(self._t("goal", pct=lvl["target_survival_pct"]), True, ACCENT_GREEN), (x + 185, cy + 254))
+            _draw_panel(self.screen, (x + 18, cy + 244, card_w - 36, 38), bg=PANEL_ALT, border=PANEL_BORDER, radius=8, border_w=1)
+            self.screen.blit(self.fonts["small_b"].render(self._t("duration", n=lvl["max_turns"]), True, TEXT_MAIN), (x + 28, cy + 255))
+            self.screen.blit(self.fonts["small_b"].render(self._t("goal", pct=lvl["target_survival_pct"]), True, ACCENT_GREEN), (x + 185, cy + 255))
 
-            _draw_wrapped(self.screen, self.fonts["small"], lvl[f"brief_{self.lang}"], TEXT_MUTED, x + 18, cy + 294, card_w - 36, 18)
+            _draw_wrapped(self.screen, self.fonts["small"], lvl[f"brief_{self.lang}"], TEXT_MUTED, x + 18, cy + 296, card_w - 36, 18)
 
-            _draw_panel(self.screen, (x + 18, cy + 378, card_w - 36, 36), bg=(22, 30, 56), border=ACCENT_PURPLE, radius=8, border_w=1)
-            self.screen.blit(self.fonts["small_b"].render(lvl[f"recommended_ai_{self.lang}"], True, (216, 180, 254)), (x + 28, cy + 387))
+            _draw_panel(self.screen, (x + 18, cy + 382, card_w - 36, 36), bg=(22, 30, 56), border=ACCENT_PURPLE, radius=8, border_w=1)
+            self.screen.blit(self.fonts["small_b"].render(lvl[f"recommended_ai_{self.lang}"], True, (216, 180, 254)), (x + 28, cy + 391))
 
         # Bottom loadout & deploy bar
-        _draw_panel(self.screen, (start_x, 554, W - 2 * start_x, 134), bg=(15, 27, 45), border=PANEL_BORDER, radius=14)
-        ai_names = {
-            0: self._t("tier0_name"),
-            1: self._t("tier1_name"),
-            2: self._t("tier2_name"),
-        }
-        self.screen.blit(self.fonts["small_b"].render(self._t("loadout_title"), True, TEXT_MUTED), (start_x + 22, 568))
+        _draw_panel(self.screen, (start_x, 548, W - 2 * start_x, 142), bg=(15, 27, 45), border=PANEL_BORDER, radius=14)
+        ai_names = {0: self._t("tier0_name"), 1: self._t("tier1_name"), 2: self._t("tier2_name")}
+        self.screen.blit(self.fonts["small_b"].render(self._t("loadout_title"), True, TEXT_MUTED), (start_x + 22, 562))
         self.screen.blit(
             self.fonts["h3"].render(
                 self._t("ai_equipped_lbl", name=f"Tier {self.campaign.equipped_ai_tier} — {ai_names[self.campaign.equipped_ai_tier]}"),
                 True,
                 ACCENT_CYAN,
             ),
-            (start_x + 22, 594),
+            (start_x + 22, 588),
         )
         self.screen.blit(
             self.fonts["body"].render(
@@ -631,12 +746,12 @@ class WouriShieldApp:
                 True,
                 TEXT_MAIN,
             ),
-            (start_x + 22, 626),
+            (start_x + 22, 620),
         )
 
-        self._register_btn((start_x + 22, 654, 155, 26), self._t("btn_back_menu"), self.go_menu, bg=PANEL_ALT, border=PANEL_BORDER, font_key="tiny")
+        self._register_btn((start_x + 22, 652, 162, 28), self._t("btn_back_menu"), self.go_menu, bg=PANEL_ALT, border=PANEL_BORDER, font_key="tiny")
         self._register_btn(
-            (W - start_x - 495, 592, 190, 56),
+            (W - start_x - 495, 592, 190, 58),
             self._t("btn_open_lab"),
             self.go_shop,
             bg=(34, 24, 58),
@@ -645,7 +760,7 @@ class WouriShieldApp:
             font_key="body_b",
         )
         self._register_btn(
-            (W - start_x - 285, 592, 262, 56),
+            (W - start_x - 285, 592, 262, 58),
             self._t("btn_deploy", n=self.selected_level),
             lambda: self.start_level(self.selected_level),
             bg=ACCENT_ORANGE,
@@ -654,6 +769,9 @@ class WouriShieldApp:
             font_key="h3",
         )
 
+    # ------------------------------------------------------------------
+    # 3. LARGE PANORAMIC MAP (864x594) + COMPACT ZERO-WASTE COMMAND DOCK
+    # ------------------------------------------------------------------
     def _render_play(self) -> None:
         assert self.game is not None
         g = self.game
@@ -662,38 +780,51 @@ class WouriShieldApp:
 
         self.screen.fill(BG_DARK)
 
-        # Top HUD Bar
-        _draw_panel(self.screen, (0, 0, W, 58), bg=(14, 24, 40), border=PANEL_BORDER, radius=0, border_w=1)
+        # Top HUD Bar (54px)
+        _draw_panel(self.screen, (0, 0, W, 54), bg=(14, 24, 40), border=PANEL_BORDER, radius=0, border_w=1)
         d_name = g.level_cfg[f"name_{self.lang}"].upper()
-        self.screen.blit(self.fonts["h3"].render(f"{d_name} · LVL {g.level_cfg['number']}", True, TEXT_MAIN), (20, 9))
+        self.screen.blit(self.fonts["h3"].render(f"{d_name} · LVL {g.level_cfg['number']}", True, TEXT_MAIN), (18, 7))
         clogged_cnt = sum(1 for t in grid.all_tiles() if t.drain == "clogged")
         short_threat = g.level_cfg[f"threat_{self.lang}"].split("+")[0].strip().upper()
-        meta = f"{short_threat} · {clogged_cnt} DRAINS · GOAL >= {g.level_cfg['target_survival_pct']}%"
-        self.screen.blit(self.fonts["tiny"].render(meta, True, ACCENT_AMBER), (20, 34))
+        self.screen.blit(
+            self.fonts["tiny"].render(f"{short_threat} · {clogged_cnt} DRAINS · GOAL >= {g.level_cfg['target_survival_pct']}%", True, ACCENT_AMBER),
+            (18, 31),
+        )
 
-        _draw_pill(self.screen, self.fonts, 385, 16, self._t("turn_pill", cur=g.turn, max=g.max_turns), (24, 42, 68), TEXT_MAIN, PANEL_BORDER)
-        _draw_pill(
+        # Status pills neatly aligned in top bar
+        p1 = _draw_pill(self.screen, self.fonts, 355, 14, self._t("turn_pill", cur=g.turn, max=g.max_turns), (24, 42, 68), TEXT_MAIN, PANEL_BORDER)
+        p2 = _draw_pill(
             self.screen,
             self.fonts,
-            504,
-            16,
+            p1.right + 10,
+            14,
             self._t("saved_pill", saved=g.rescued_total, total=g.total_residents, pct=g.survival_pct),
             (16, 56, 42),
             ACCENT_GREEN,
             ACCENT_GREEN,
         )
-        _draw_pill(self.screen, self.fonts, 706, 16, self._t("credits_pill", cr=self.campaign.credits + g.credits_earned), (58, 40, 14), ACCENT_AMBER, ACCENT_AMBER)
-        _draw_pill(self.screen, self.fonts, 868, 16, self._t("ap_pill", ap=g.ap, max_ap=g.max_ap), (22, 48, 72), ACCENT_CYAN, ACCENT_CYAN)
+        p3 = _draw_pill(
+            self.screen,
+            self.fonts,
+            p2.right + 10,
+            14,
+            self._t("credits_pill", cr=self.campaign.credits + g.credits_earned),
+            (58, 40, 14),
+            ACCENT_AMBER,
+            ACCENT_AMBER,
+        )
+        _draw_pill(self.screen, self.fonts, p3.right + 10, 14, self._t("ap_pill", ap=g.ap, max_ap=g.max_ap), (22, 48, 72), ACCENT_CYAN, ACCENT_CYAN)
         self._draw_top_utilities()
 
-        # 12x12 SVG Tactical Grid
+        # ------------------------------------------------------------------
+        # LARGE 16x11 PANORAMIC DOUALA MAP (864 x 594 px!)
+        # ------------------------------------------------------------------
         TILE = self.TILE_SIZE
         gx0, gy0 = self.GRID_X0, self.GRID_Y0
         grid_w, grid_h = grid.width * TILE, grid.height * TILE
-        _draw_panel(self.screen, (gx0 - 6, gy0 - 6, grid_w + 12, grid_h + 12), bg=(8, 16, 28), border=PANEL_BORDER, radius=10)
+        _draw_panel(self.screen, (gx0 - 4, gy0 - 4, grid_w + 8, grid_h + 8), bg=(8, 16, 28), border=PANEL_BORDER, radius=10)
 
-        # Track hovered tile
-        mx, my = pygame.mouse.get_pos()
+        mx, my = self._mouse_canvas_pos()
         if gx0 <= mx < gx0 + grid_w and gy0 <= my < gy0 + grid_h:
             self.hover_tile = ((mx - gx0) // TILE, (my - gy0) // TILE)
         else:
@@ -710,27 +841,26 @@ class WouriShieldApp:
             "estuary": self.assets.svg("tile_estuary", (TILE, TILE)),
         }
         bldg_svg = {
-            "shelter": self.assets.svg("shelter", (46, 46)),
-            "clinic": self.assets.svg("clinic", (44, 44)),
-            "house_terracotta": self.assets.svg("house_terracotta", (44, 44)),
-            "house_zinc": self.assets.svg("house_zinc", (44, 44)),
+            "shelter": self.assets.svg("shelter", (50, 50)),
+            "clinic": self.assets.svg("clinic", (48, 48)),
+            "house_terracotta": self.assets.svg("house_terracotta", (48, 48)),
+            "house_zinc": self.assets.svg("house_zinc", (48, 48)),
         }
-        sp_dike = self.assets.svg("dike", (44, 44))
-        sp_drain_c = self.assets.svg("drain_clogged", (42, 42))
-        sp_drain_ok = self.assets.svg("drain_clear", (42, 42))
-        sp_cit = self.assets.svg("citizen_marker", (22, 22))
-        sp_boat = self.assets.svg("boat", (44, 44))
+        sp_dike = self.assets.svg("dike", (46, 46))
+        sp_drain_c = self.assets.svg("drain_clogged", (44, 44))
+        sp_drain_ok = self.assets.svg("drain_clear", (44, 44))
+        sp_cit = self.assets.svg("citizen_marker", (24, 24))
+        sp_boat = self.assets.svg("boat", (46, 46))
 
         risk_map = plan.risk_heatmap_t3 if (plan and self.show_ml_heatmap) else None
 
-        # Pass 1: Cohesive Base SVG Terrain Tiles
+        # Pass 1: Cohesive SVG Terrain
         for y in range(grid.height):
             for x in range(grid.width):
                 tile = grid.tiles[y][x]
-                tx, ty = gx0 + x * TILE, gy0 + y * TILE
-                self.screen.blit(terrain_svg.get(tile.terrain, terrain_svg["urban"]), (tx, ty))
+                self.screen.blit(terrain_svg.get(tile.terrain, terrain_svg["urban"]), (gx0 + x * TILE, gy0 + y * TILE))
 
-        # Pass 2: Continuous 60-FPS Animated Water, Shoreline Foam, Wave Crests, Glints & Drain Swirls
+        # Pass 2: Continuous 60-FPS Animated Water, Shoreline Foam, Waves, Glints & Drain Swirls
         self.water_fx.draw_water_layer(self.screen, gx0, gy0, grid)
 
         # Pass 3: ML Risk Heatmap, Subtle Gridlines, Buildings, Drains, Dikes & Residents
@@ -739,7 +869,6 @@ class WouriShieldApp:
                 tile = grid.tiles[y][x]
                 tx, ty = gx0 + x * TILE, gy0 + y * TILE
 
-                # Tier 2 ML T+3 risk heatmap overlay
                 if risk_map is not None and not tile.is_estuary and not tile.is_high_ground:
                     rv = risk_map[y][x]
                     if rv >= 0.65:
@@ -755,50 +884,43 @@ class WouriShieldApp:
 
                 pygame.draw.rect(self.screen, (15, 23, 42), (tx, ty, TILE, TILE), width=1)
 
-                # Buildings
                 if tile.building in bldg_svg:
                     pad = 2 if tile.building == "shelter" else 3
                     self.screen.blit(bldg_svg[tile.building], (tx + pad, ty + pad))
 
-                # Drains & Dikes
                 if tile.drain == "clogged":
-                    self.screen.blit(sp_drain_c, (tx + 4, ty + 4))
+                    self.screen.blit(sp_drain_c, (tx + 5, ty + 5))
                 elif tile.drain == "clear":
-                    self.screen.blit(sp_drain_ok, (tx + 4, ty + 4))
-                if tile.has_dike:
-                    self.screen.blit(sp_dike, (tx + 3, ty + 3))
-                    dt = self.fonts["tiny"].render(f"{tile.dike_turns}t", True, (254, 243, 199))
-                    self.screen.blit(dt, (tx + 3, ty + 2))
+                    self.screen.blit(sp_drain_ok, (tx + 5, ty + 5))
 
-                # Residents
+                if tile.has_dike:
+                    self.screen.blit(sp_dike, (tx + 4, ty + 4))
+                    self.screen.blit(self.fonts["tiny"].render(f"{tile.dike_turns}t", True, (254, 243, 199)), (tx + 4, ty + 2))
+
                 if tile.residents > 0:
-                    self.screen.blit(sp_cit, (tx + 2, ty + 25))
-                    badge = pygame.Rect(tx + 23, ty + 28, 24, 18)
+                    self.screen.blit(sp_cit, (tx + 2, ty + 27))
+                    badge = pygame.Rect(tx + 26, ty + 31, 25, 19)
                     pygame.draw.rect(self.screen, (15, 23, 42), badge, border_radius=6)
                     bcol = ACCENT_AMBER if tile.vulnerable else TEXT_MAIN
                     pygame.draw.rect(self.screen, bcol, badge, width=1, border_radius=6)
-                    self.screen.blit(self.fonts["tiny"].render(f"x{tile.residents}", True, bcol), (tx + 28, ty + 30))
+                    self.screen.blit(self.fonts["tiny"].render(f"x{tile.residents}", True, bcol), (tx + 31, ty + 33))
 
-                # Optional Elevation numbers layer
                 if self.show_elevation and not tile.is_estuary:
-                    et = self.fonts["tiny"].render(f"{int(tile.elevation * 100)}", True, (203, 213, 225))
-                    self.screen.blit(et, (tx + 3, ty + 2))
+                    self.screen.blit(self.fonts["tiny"].render(f"{int(tile.elevation * 100)}", True, (203, 213, 225)), (tx + 3, ty + 2))
 
-        # Highlight Tier 2 AI Field Tip recommended tile with teal pulsing border
+        # Pulsing teal highlight on Tier 2 AI Field Tip recommended tile
         if plan and plan.field_tip and plan.field_tip.coord is not None:
             fx, fy = plan.field_tip.coord
-            pulse = int(160 + 90 * math.sin(time.time() * 4.5))
+            pulse = int(165 + 85 * math.sin(time.time() * 4.5))
             pygame.draw.rect(self.screen, (20, pulse, 180), (gx0 + fx * TILE + 1, gy0 + fy * TILE + 1, TILE - 2, TILE - 2), width=3)
 
-        # Hovered tile preview border
+        # Smart Hovered Tile Preview Border
+        hover_hint = ""
+        hover_valid = True
         if self.hover_tile is not None:
             hx, hy = self.hover_tile
-            valid = True
-            if self.active_tool == "dike":
-                valid = g.ap > 0 and grid.can_place_dike(hx, hy)
-            elif self.active_tool == "drain":
-                valid = g.ap > 0 and grid.can_clear_drain(hx, hy)
-            hcol = ACCENT_CYAN if valid else ACCENT_RED
+            _, _, hover_valid, hover_hint = self._preview_tile_action(hx, hy)
+            hcol = ACCENT_CYAN if hover_valid else ACCENT_RED
             pygame.draw.rect(self.screen, hcol, (gx0 + hx * TILE, gy0 + hy * TILE, TILE, TILE), width=3)
 
         # AI Planned Paths & Target Brackets
@@ -807,7 +929,7 @@ class WouriShieldApp:
 
         def draw_brackets(c: int, r: int, color):
             bx, by = gx0 + c * TILE + 2, gy0 + r * TILE + 2
-            s, b = TILE - 4, 11
+            s, b = TILE - 4, 12
             for px, py, dx, dy in (
                 (bx, by, b, 0), (bx, by, 0, b),
                 (bx + s, by, -b, 0), (bx + s, by, 0, b),
@@ -827,105 +949,43 @@ class WouriShieldApp:
                 if bp.target:
                     draw_brackets(bp.target[0], bp.target[1], col)
 
-        # Pass 4: Boat Wakes + Slanted Rain Streaks & Raindrop Ripples
+        # Pass 4: Boat Wakes, Raindrop Splash Rings & Tropical Rain Streaks
         self.water_fx.draw_wakes_and_rain(self.screen, gx0, gy0)
 
-        # Draw Boats with smooth gliding interpolation & gentle water bob
+        # Draw Boats with smooth glide + water bobbing
         rot_map = {"N": 0, "E": -90, "S": 180, "W": 90}
         for idx, boat in enumerate(g.boats):
             col = BOAT_COLORS[idx % len(BOAT_COLORS)]
             rot = pygame.transform.rotate(sp_boat, rot_map.get(boat.facing, 0))
             cx, cy = self.water_fx.get_boat_screen_pos(boat, gx0, gy0)
-            bx = int(cx - rot.get_width() / 2)
-            by = int(cy - rot.get_height() / 2)
             if self.selected_boat_id == boat.boat_id:
                 pygame.draw.rect(self.screen, ACCENT_GREEN, (gx0 + boat.x * TILE, gy0 + boat.y * TILE, TILE, TILE), width=3)
-            self.screen.blit(rot, (bx, by))
+            self.screen.blit(rot, (int(cx - rot.get_width() / 2), int(cy - rot.get_height() / 2)))
             _draw_pill(
                 self.screen,
                 self.fonts,
-                int(cx - TILE / 2) - 4,
+                int(cx - TILE / 2) - 2,
                 max(gy0, int(cy - TILE / 2) - 18),
                 f"#{boat.boat_id}·{boat.passengers}/{boat.capacity}",
                 (15, 23, 42),
                 col,
                 col,
+                h=22,
             )
 
-        # Bottom Legend OR Hovered Tile Inspector
-        leg_y = gy0 + grid_h + 14
+        # Bottom Map Footer Strip (y=666..710): Contextual Inspector + 0-AP Layer Toggles!
+        bar_y = gy0 + grid_h + 10
+        _draw_panel(self.screen, (gx0 - 4, bar_y, grid_w + 8, 42), bg=PANEL_BG, border=PANEL_BORDER, radius=10, border_w=1)
+
         if self.hover_tile is not None:
             ht = grid.get(*self.hover_tile)
-            ml_txt = f" | ML T+3: {int(risk_map[ht.y][ht.x] * 100)}%" if risk_map is not None else ""
-            info = self._t("tile_hover", x=ht.x, y=ht.y, elev=ht.elevation, w=ht.water, res=ht.residents, ml=ml_txt)
-            self.screen.blit(self.fonts["small_b"].render(info, True, ACCENT_CYAN), (gx0, leg_y))
+            ml_txt = f" | ML:{int(risk_map[ht.y][ht.x] * 100)}%" if risk_map is not None else ""
+            info = f"({ht.x},{ht.y}) Elev:{int(ht.elevation*100)}% Water:{int(ht.water*100)}%{ml_txt}  —  {hover_hint}"
+            self.screen.blit(self.fonts["small_b"].render(info, True, ACCENT_CYAN if hover_valid else ACCENT_RED), (gx0 + 10, bar_y + 13))
         else:
-            self.screen.blit(self.fonts["small"].render(self._t("legend_bottom"), True, TEXT_MUTED), (gx0, leg_y))
+            self.screen.blit(self.fonts["small"].render(self._t("legend_bottom"), True, TEXT_MUTED), (gx0 + 10, bar_y + 13))
 
-        # ------------------------------------------------------------------
-        # RIGHT SIDEBAR — EXPLAINABLE AI (S2) + ACTIONS
-        # ------------------------------------------------------------------
-        rx = 650
-        rw = W - rx - 20
-
-        # 1. Active AI Card + Live Tier Switcher (great for live jury demo!)
-        _draw_panel(self.screen, (rx, 72, rw, 78), bg=(22, 24, 48), border=ACCENT_PURPLE, radius=12)
-        tier = self.campaign.equipped_ai_tier
-        _draw_pill(self.screen, self.fonts, rx + 14, 82, self._t("active_ai_pill", tier=tier), (59, 28, 92), (233, 213, 255), ACCENT_PURPLE)
-        ai_title = (plan.model_name_fr if self.lang == "fr" else plan.model_name_en) if plan else f"Tier {tier}"
-        self.screen.blit(self.fonts["h3"].render(ai_title, True, TEXT_MAIN), (rx + 178, 84))
-
-        # Live unlocked-tier switcher pills in bottom of AI card
-        sx = rx + 14
-        for t_opt in (0, 1, 2):
-            unlocked = t_opt in self.campaign.unlocked_ai_tiers
-            active = t_opt == tier
-            lbl = f"T{t_opt}" + ("*" if active else ("" if unlocked else " (Locked)"))
-            p_bg = (59, 28, 92) if active else ((24, 38, 60) if unlocked else (16, 22, 34))
-            p_fg = (233, 213, 255) if active else (TEXT_MAIN if unlocked else TEXT_DIM)
-            p_bd = ACCENT_CYAN if active else (PANEL_BORDER if unlocked else (32, 42, 58))
-            pr = _draw_pill(self.screen, self.fonts, sx, 117, lbl, p_bg, p_fg, p_bd)
-            if unlocked and not active:
-                self._clickables.append((pr, lambda t_val=t_opt: self._switch_equipped_ai_live(t_val)))
-            sx = pr.right + 8
-
-        # 2. Explainable AI Panel (WHY THIS PLAN? — S2)
-        _draw_panel(self.screen, (rx, 160, rw, 256), bg=PANEL_BG, border=PANEL_BORDER, radius=12)
-        self.screen.blit(self.fonts["small_b"].render(self._t("explainer_title"), True, ACCENT_CYAN), (rx + 16, 172))
-
-        ey = 198
-        for idx, boat in enumerate(g.boats[:2]):
-            bp = plan.boat_plans.get(boat.boat_id) if plan else None
-            bcol = ACCENT_GREEN if (bp and bp.is_override) else BOAT_COLORS[idx % len(BOAT_COLORS)]
-            card_h = 74 if len(g.boats) <= 2 else 66
-            _draw_panel(self.screen, (rx + 14, ey, rw - 28, card_h), bg=PANEL_ALT, border=bcol, radius=8, border_w=1)
-            if bp:
-                if bp.is_override:
-                    hdr = self._t("boat_hdr_override", id=boat.boat_id, target=bp.target)
-                elif bp.action_type == "shelter":
-                    hdr = self._t("boat_hdr_shelter", id=boat.boat_id, target=bp.target, p=boat.passengers, cap=boat.capacity)
-                elif bp.action_type == "rescue":
-                    hdr = self._t("boat_hdr_rescue", id=boat.boat_id, target=bp.target, urg=bp.urgency_score)
-                else:
-                    hdr = self._t("boat_hdr_idle", id=boat.boat_id)
-                reason = bp.reason_fr if self.lang == "fr" else bp.reason_en
-                self.screen.blit(self.fonts["small_b"].render(hdr, True, bcol), (rx + 24, ey + 7))
-                _draw_wrapped(self.screen, self.fonts["small"], reason, TEXT_MAIN, rx + 24, ey + 28, rw - 48, 17)
-            ey += card_h + 8
-
-        # AI Field Advisory Box (Tier 2 tip or upgrade prompt)
-        tip_y = 356
-        _draw_panel(self.screen, (rx + 14, tip_y, rw - 28, 48), bg=(16, 44, 42), border=ACCENT_TEAL, radius=8, border_w=1)
-        if plan and plan.field_tip:
-            tip_txt = plan.field_tip.reason_fr if self.lang == "fr" else plan.field_tip.reason_en
-        else:
-            tip_txt = self._t("tier2_locked_tip")
-        _draw_wrapped(self.screen, self.fonts["small"], tip_txt, (153, 246, 228), rx + 24, tip_y + 7, rw - 48, 17)
-
-        # 3. Map Layers Bar (0 AP)
-        _draw_panel(self.screen, (rx, 426, rw, 50), bg=PANEL_BG, border=PANEL_BORDER, radius=10)
-        self.screen.blit(self.fonts["small_b"].render(self._t("layers_lbl"), True, TEXT_MUTED), (rx + 14, 443))
-
+        # 0-AP Layer toggle pills docked cleanly on the right of the map footer
         def toggle_ml():
             self.show_ml_heatmap = not self.show_ml_heatmap
             self.audio.play_sfx("select")
@@ -941,141 +1001,164 @@ class WouriShieldApp:
             self.audio.play_sfx("select")
 
         ml_on = self.show_ml_heatmap and self.campaign.equipped_ai_tier >= 2
-        r_ml = _draw_pill(
-            self.screen,
-            self.fonts,
-            rx + 126,
-            438,
-            f"[{'x' if ml_on else ' '}] {self._t('layer_ml')}",
-            (58, 24, 34) if ml_on else PANEL_ALT,
-            (252, 165, 165) if ml_on else TEXT_MUTED,
-            ACCENT_RED if ml_on else PANEL_BORDER,
-        )
+        lx_end = gx0 + grid_w - 6
+        r_el = _draw_pill(self.screen, self.fonts, lx_end - 86, bar_y + 8, f"[{'x' if self.show_elevation else ' '}] Elev", (20, 48, 42) if self.show_elevation else PANEL_ALT, ACCENT_GREEN if self.show_elevation else TEXT_MUTED, ACCENT_GREEN if self.show_elevation else PANEL_BORDER)
+        self._clickables.append((r_el, toggle_elev))
+        r_pa = _draw_pill(self.screen, self.fonts, r_el.x - 102, bar_y + 8, f"[{'x' if self.show_ai_paths else ' '}] Routes", (20, 48, 68) if self.show_ai_paths else PANEL_ALT, ACCENT_CYAN if self.show_ai_paths else TEXT_MUTED, ACCENT_CYAN if self.show_ai_paths else PANEL_BORDER)
+        self._clickables.append((r_pa, toggle_paths))
+        r_ml = _draw_pill(self.screen, self.fonts, r_pa.x - 108, bar_y + 8, f"[{'x' if ml_on else ' '}] ML T+3", (58, 24, 34) if ml_on else PANEL_ALT, (252, 165, 165) if ml_on else TEXT_MUTED, ACCENT_RED if ml_on else PANEL_BORDER)
         self._clickables.append((r_ml, toggle_ml))
 
-        r_pa = _draw_pill(
-            self.screen,
-            self.fonts,
-            r_ml.right + 10,
-            438,
-            f"[{'x' if self.show_ai_paths else ' '}] {self._t('layer_paths')}",
-            (20, 48, 68) if self.show_ai_paths else PANEL_ALT,
-            ACCENT_CYAN if self.show_ai_paths else TEXT_MUTED,
-            ACCENT_CYAN if self.show_ai_paths else PANEL_BORDER,
-        )
-        self._clickables.append((r_pa, toggle_paths))
+        # ------------------------------------------------------------------
+        # SLEEK COMPACT RIGHT COMMAND DOCK (x = 896..1264, width = 368px!)
+        # ------------------------------------------------------------------
+        rx = 896
+        rw = W - rx - 16
 
-        r_el = _draw_pill(
-            self.screen,
-            self.fonts,
-            r_pa.right + 10,
-            438,
-            f"[{'x' if self.show_elevation else ' '}] {self._t('layer_elev')}",
-            (20, 48, 42) if self.show_elevation else PANEL_ALT,
-            ACCENT_GREEN if self.show_elevation else TEXT_MUTED,
-            ACCENT_GREEN if self.show_elevation else PANEL_BORDER,
-        )
-        self._clickables.append((r_el, toggle_elev))
+        # 1. Active AI Model + Live T0/T1/T2 Switcher + Quick AI Lab link
+        _draw_panel(self.screen, (rx, 62, rw, 74), bg=(22, 24, 48), border=ACCENT_PURPLE, radius=12)
+        tier = self.campaign.equipped_ai_tier
+        ai_short = {0: "Greedy Baseline", 1: "Risk-A* Planner", 2: "Predictive ML + MA"}[tier]
+        self.screen.blit(self.fonts["h3"].render(f"AI TIER {tier}: {ai_short}", True, TEXT_MAIN), (rx + 12, 70))
 
-        # 4. Player Field Actions (3 Tool Buttons)
-        _draw_panel(self.screen, (rx, 488, rw, 134), bg=PANEL_BG, border=PANEL_BORDER, radius=12)
-        self.screen.blit(self.fonts["small_b"].render(self._t("actions_title", ap=g.ap, max_ap=g.max_ap), True, TEXT_MAIN), (rx + 16, 500))
+        sx = rx + 12
+        for t_opt in (0, 1, 2):
+            unlocked = t_opt in self.campaign.unlocked_ai_tiers
+            active = t_opt == tier
+            lbl = f"T{t_opt}*" if active else (f"T{t_opt}" if unlocked else f"T{t_opt} -")
+            p_bg = (68, 32, 108) if active else ((24, 38, 60) if unlocked else (16, 22, 34))
+            p_fg = (233, 213, 255) if active else (TEXT_MAIN if unlocked else TEXT_DIM)
+            p_bd = ACCENT_CYAN if active else (PANEL_BORDER if unlocked else (32, 42, 58))
+            pr = _draw_pill(self.screen, self.fonts, sx, 100, lbl, p_bg, p_fg, p_bd, h=26)
+            if unlocked and not active:
+                self._clickables.append((pr, lambda t_val=t_opt: self._switch_equipped_ai_live(t_val)))
+            sx = pr.right + 6
 
-        abw = (rw - 48) // 3
-        tools = [
-            ("dike", self._t("act_dike"), self._t("act_dike_sub")),
-            ("drain", self._t("act_drain"), self._t("act_drain_sub")),
-            ("override", self._t("act_override"), self._t("act_override_sub")),
+        self._register_btn((rx + rw - 92, 99, 80, 28), self._t("btn_ai_lab"), self.go_shop, bg=(42, 26, 72), border=ACCENT_PURPLE, text_col=(233, 213, 255), radius=8, font_key="tiny")
+
+        # 2. Explainable AI Inspector (S2) — Tight, dynamic, zero empty void!
+        _draw_panel(self.screen, (rx, 144, rw, 246), bg=PANEL_BG, border=PANEL_BORDER, radius=12)
+        self.screen.blit(self.fonts["small_b"].render(self._t("explainer_title"), True, ACCENT_CYAN), (rx + 12, 154))
+
+        ey = 176
+        max_cards = min(len(g.boats), 2)
+        card_h = 72 if max_cards == 2 else 104
+        for idx, boat in enumerate(g.boats[:max_cards]):
+            bp = plan.boat_plans.get(boat.boat_id) if plan else None
+            bcol = ACCENT_GREEN if (bp and bp.is_override) else BOAT_COLORS[idx % len(BOAT_COLORS)]
+            _draw_panel(self.screen, (rx + 10, ey, rw - 20, card_h), bg=PANEL_ALT, border=bcol, radius=8, border_w=1)
+            if bp:
+                if bp.is_override:
+                    hdr = f"Boat #{boat.boat_id} -> {bp.target} [OVERRIDE]"
+                elif bp.action_type == "shelter":
+                    hdr = f"Boat #{boat.boat_id} -> Shelter ({boat.passengers}/{boat.capacity})"
+                elif bp.action_type == "rescue":
+                    hdr = f"Boat #{boat.boat_id} -> {bp.target}  [Urg {bp.urgency_score:.0f}%]"
+                else:
+                    hdr = f"Boat #{boat.boat_id} [Idle]"
+                reason = bp.reason_fr if self.lang == "fr" else bp.reason_en
+                self.screen.blit(self.fonts["small_b"].render(hdr, True, bcol), (rx + 18, ey + 6))
+                _draw_wrapped(self.screen, self.fonts["small"], reason, TEXT_MAIN, rx + 18, ey + 24, rw - 36, 15, max_lines=3 if max_cards == 2 else 4)
+            ey += card_h + 7
+
+        # AI Field Tip / Upgrade Prompt cleanly anchored at bottom of explainer
+        tip_y = 330
+        _draw_panel(self.screen, (rx + 10, tip_y, rw - 20, 52), bg=(16, 44, 42), border=ACCENT_TEAL, radius=8, border_w=1)
+        tip_txt = (plan.field_tip.reason_fr if self.lang == "fr" else plan.field_tip.reason_en) if (plan and plan.field_tip) else self._t("tier2_locked_tip")
+        _draw_wrapped(self.screen, self.fonts["small"], tip_txt, (153, 246, 228), rx + 18, tip_y + 6, rw - 36, 15, max_lines=3)
+
+        # 3. Ergonomic 2x2 Field Actions Toolbar WITH SVG ICONS (Smart + 1/2/3)
+        _draw_panel(self.screen, (rx, 398, rw, 198), bg=PANEL_BG, border=PANEL_BORDER, radius=12)
+        self.screen.blit(self.fonts["small_b"].render(self._t("actions_title", ap=g.ap, max_ap=g.max_ap), True, TEXT_MAIN), (rx + 12, 408))
+
+        ico_smart = self.assets.svg("shelter", (26, 26))
+        ico_dike = self.assets.svg("dike", (26, 26))
+        ico_drain = self.assets.svg("drain_clear", (26, 26))
+        ico_boat = self.assets.svg("boat", (26, 26))
+
+        bw2 = (rw - 30) // 2
+        bh2 = 72
+        tool_grid = [
+            ("smart", self._t("act_smart"), self._t("act_smart_sub"), ico_smart, 0, 0),
+            ("dike", self._t("act_dike"), self._t("act_dike_sub"), ico_dike, 1, 0),
+            ("drain", self._t("act_drain"), self._t("act_drain_sub"), ico_drain, 0, 1),
+            ("override", self._t("act_override"), self._t("act_override_sub"), ico_boat, 1, 1),
         ]
-        for idx, (tkey, ttitle, tsub) in enumerate(tools):
+        for tkey, ttitle, tsub, tico, col_i, row_i in tool_grid:
             active = self.active_tool == tkey
-            bx = rx + 14 + idx * (abw + 10)
+            tx = rx + 10 + col_i * (bw2 + 10)
+            ty = 434 + row_i * (bh2 + 10)
 
-            def _pick_tool(k=tkey):
+            def _pick(k=tkey):
                 self.active_tool = k
                 self.selected_boat_id = None
                 self.audio.play_sfx("select")
-                if k == "override":
-                    self._toast(self._t("override_pick_boat"), ACCENT_AMBER, 2.5)
 
             self._register_btn(
-                (bx, 530, abw, 76),
+                (tx, ty, bw2, bh2),
                 ttitle,
-                _pick_tool,
-                bg=(16, 64, 78) if active else PANEL_ALT,
+                _pick,
+                bg=(16, 62, 78) if active else PANEL_ALT,
                 border=ACCENT_CYAN if active else PANEL_BORDER,
                 text_col=(224, 242, 254) if active else TEXT_MAIN,
                 subtext=self._t("act_active") if active else tsub,
+                icon=tico,
                 font_key="small_b",
             )
 
-        # 5. Execute Turn CTA + Auto-Flood Countdown Bar + Pause/Resume Toggle
-        pause_w = 156
-        exec_w = rw - pause_w - 10
-        exec_r = pygame.Rect(rx, 634, exec_w, 62)
-
+        # 4. Execute Surge CTA + Embedded Auto-Flood Countdown Bar + Bottom Quick Bar
+        exec_r = pygame.Rect(rx, 606, rw, 54)
         auto_running = self.auto_flood_enabled and not self.auto_paused
-        exec_label = (
-            self._t("btn_execute_auto", sec=max(0.0, self.turn_timer))
-            if auto_running
-            else self._t("btn_execute")
-        )
+        exec_label = self._t("btn_execute_auto", sec=max(0.0, self.turn_timer)) if auto_running else self._t("btn_execute")
         urgent = auto_running and self.turn_timer <= 1.8
-        exec_bg = (210, 48, 36) if urgent else ACCENT_ORANGE
-        exec_bd = (252, 165, 165) if urgent else (253, 186, 116)
         self._register_btn(
             exec_r,
             exec_label,
             self._execute_turn,
-            bg=exec_bg,
-            border=exec_bd,
+            bg=(210, 48, 36) if urgent else ACCENT_ORANGE,
+            border=(252, 165, 165) if urgent else (253, 186, 116),
             text_col=(255, 255, 255),
             font_key="h3",
         )
-
-        # Smooth countdown gauge bar embedded at bottom edge of Execute button
         if self.auto_flood_enabled:
             frac = max(0.0, min(1.0, self.turn_timer / max(0.1, self.auto_flood_interval)))
-            bar_bg = pygame.Rect(exec_r.x + 10, exec_r.bottom - 10, exec_r.w - 20, 5)
-            pygame.draw.rect(self.screen, (60, 22, 10), bar_bg, border_radius=3)
-            fill_col = (254, 240, 138) if auto_running else ACCENT_CYAN
-            pygame.draw.rect(self.screen, fill_col, (bar_bg.x, bar_bg.y, int(bar_bg.w * frac), bar_bg.h), border_radius=3)
+            bar_bg = pygame.Rect(exec_r.x + 10, exec_r.bottom - 9, exec_r.w - 20, 4)
+            pygame.draw.rect(self.screen, (60, 22, 10), bar_bg, border_radius=2)
+            pygame.draw.rect(self.screen, (254, 240, 138) if auto_running else ACCENT_CYAN, (bar_bg.x, bar_bg.y, int(bar_bg.w * frac), bar_bg.h), border_radius=2)
 
+        # Bottom quick controls: Pause [P] | Retry [R] | Menu
         def _toggle_pause():
             self.auto_paused = not self.auto_paused
             self.audio.play_sfx("select")
-            self._toast(
-                self._t("paused_sub") if self.auto_paused else self._t("auto_sub"),
-                ACCENT_CYAN if self.auto_paused else ACCENT_AMBER,
-                1.6,
-            )
+            self._toast(self._t("paused_sub") if self.auto_paused else self._t("auto_sub"), ACCENT_CYAN if self.auto_paused else ACCENT_AMBER, 1.6)
 
         self._register_btn(
-            (rx + exec_w + 10, 634, pause_w, 62),
+            (rx, 668, 174, 40),
             self._t("btn_resume") if self.auto_paused else self._t("btn_pause"),
             _toggle_pause,
             bg=(16, 56, 74) if self.auto_paused else PANEL_ALT,
             border=ACCENT_CYAN if self.auto_paused else ACCENT_AMBER,
             text_col=ACCENT_CYAN if self.auto_paused else TEXT_MAIN,
-            subtext=self._t("paused_sub") if self.auto_paused else self._t("auto_sub"),
             font_key="small_b",
         )
+        self._register_btn((rx + 182, 668, 88, 40), self._t("btn_restart_short"), lambda: self.start_level(self.selected_level), bg=PANEL_ALT, border=PANEL_BORDER, font_key="small_b")
+        self._register_btn((rx + 278, 668, rw - 278, 40), self._t("btn_menu_short"), self.go_menu, bg=PANEL_ALT, border=PANEL_BORDER, font_key="small_b")
 
+    # ------------------------------------------------------------------
+    # 4. AI LAB & UPGRADE SHOP
+    # ------------------------------------------------------------------
     def _render_shop(self) -> None:
         self.screen.fill(BG_DARK)
-        _draw_panel(self.screen, (0, 0, W, 66), bg=(14, 24, 40), border=PANEL_BORDER, radius=0, border_w=1)
-        self.screen.blit(self.fonts["h1"].render(self._t("lab_header"), True, TEXT_MAIN), (28, 16))
-        _draw_pill(self.screen, self.fonts, 750, 20, self._t("budget_pill", cr=self.campaign.credits), (58, 40, 14), ACCENT_AMBER, ACCENT_AMBER)
+        _draw_panel(self.screen, (0, 0, W, 58), bg=(14, 24, 40), border=PANEL_BORDER, radius=0, border_w=1)
+        self.screen.blit(self.fonts["h1"].render(self._t("lab_header"), True, TEXT_MAIN), (24, 13))
+        _draw_pill(self.screen, self.fonts, 735, 16, self._t("budget_pill", cr=self.campaign.credits), (58, 40, 14), ACCENT_AMBER, ACCENT_AMBER)
         self._draw_top_utilities()
 
-        # Left Column: AI Progression Track
-        lx, ly, lw = 28, 86, 744
+        lx, ly, lw = 26, 78, 746
         self.screen.blit(self.fonts["h2"].render(self._t("ai_track_hdr"), True, ACCENT_CYAN), (lx, ly))
 
         b_map = {m["tier"]: m["avg_survival_pct"] for m in self.benchmark_data.get("models", [])}
-        t0_s = b_map.get(0, 51.8)
-        t1_s = b_map.get(1, 60.9)
-        t2_s = b_map.get(2, 70.4)
+        t0_s, t1_s, t2_s = b_map.get(0, 51.8), b_map.get(1, 60.9), b_map.get(2, 68.3)
 
         upgs = self.settings["upgrades"]
         models_ui = [
@@ -1084,9 +1167,9 @@ class WouriShieldApp:
             (2, int(upgs["ai_tier_2"]["cost"]), self._t("tier2_badge"), self._t("tier2_name"), self._t("tier2_desc"), f"Autonomous Benchmark Avg: {t2_s:.1f}% (+{t2_s - t0_s:.1f} pts vs T0)", ACCENT_PURPLE),
         ]
 
-        my = ly + 36
+        my = ly + 34
         for tier, cost, badge, name, desc, stats, col in models_ui:
-            mh = 152
+            mh = 154
             unlocked = tier in self.campaign.unlocked_ai_tiers
             equipped = self.campaign.equipped_ai_tier == tier
             can_buy = (not unlocked) and (self.campaign.credits >= cost)
@@ -1099,10 +1182,10 @@ class WouriShieldApp:
             _draw_pill(self.screen, self.fonts, lx + lw - 210, my + 12, st_lbl, (20, 32, 54), ACCENT_GREEN if equipped else col)
 
             self.screen.blit(self.fonts["h3"].render(name, True, TEXT_MAIN), (lx + 16, my + 48))
-            _draw_wrapped(self.screen, self.fonts["small"], desc, TEXT_MUTED, lx + 16, my + 74, lw - 255, 18)
-            self.screen.blit(self.fonts["tiny"].render(stats, True, ACCENT_GREEN if tier == 2 else TEXT_DIM), (lx + 16, my + 128))
+            _draw_wrapped(self.screen, self.fonts["small"], desc, TEXT_MUTED, lx + 16, my + 74, lw - 255, 17)
+            self.screen.blit(self.fonts["tiny"].render(stats, True, ACCENT_GREEN if tier == 2 else TEXT_DIM), (lx + 16, my + 130))
 
-            btn_r = (lx + lw - 230, my + 72, 212, 48)
+            btn_r = (lx + lw - 230, my + 74, 212, 48)
             if equipped:
                 self._register_btn(btn_r, self._t("btn_equipped"), lambda: None, bg=(14, 52, 70), border=ACCENT_CYAN, text_col=ACCENT_CYAN, font_key="small_b", enabled=False)
             elif unlocked:
@@ -1127,7 +1210,7 @@ class WouriShieldApp:
             my += mh + 14
 
         # Right Column: Fleet & Field Ops Upgrades
-        rx, rw = 796, W - 796 - 28
+        rx, rw = 796, W - 796 - 26
         self.screen.blit(self.fonts["h2"].render(self._t("fleet_hdr"), True, ACCENT_AMBER), (rx, ly))
 
         boat_ico = self.assets.svg("boat", (44, 44))
@@ -1139,47 +1222,23 @@ class WouriShieldApp:
         base_ap = int(self.settings["game"]["base_action_points"])
 
         fleet_items = [
-            (
-                "extra_boat",
-                self._t("upg_boat_title"),
-                self._t("upg_boat_prog", cur=base_boats + self.campaign.extra_boats, nxt=base_boats + self.campaign.extra_boats + 1),
-                self._t("upg_boat_desc"),
-                int(upgs["extra_boat"]["cost"]),
-                self.campaign.extra_boats < int(upgs["extra_boat"]["max_level"]),
-                boat_ico,
-            ),
-            (
-                "boat_capacity",
-                self._t("upg_cap_title"),
-                self._t("upg_cap_prog", cur=base_cap + self.campaign.capacity_upgrades * 2, nxt=base_cap + (self.campaign.capacity_upgrades + 1) * 2),
-                self._t("upg_cap_desc"),
-                int(upgs["boat_capacity"]["cost"]),
-                self.campaign.capacity_upgrades < int(upgs["boat_capacity"]["max_level"]),
-                cap_ico,
-            ),
-            (
-                "extra_ap",
-                self._t("upg_ap_title"),
-                self._t("upg_ap_prog", cur=base_ap + self.campaign.ap_upgrades, nxt=base_ap + self.campaign.ap_upgrades + 1),
-                self._t("upg_ap_desc"),
-                int(upgs["extra_ap"]["cost"]),
-                self.campaign.ap_upgrades < int(upgs["extra_ap"]["max_level"]),
-                dike_ico,
-            ),
+            ("extra_boat", self._t("upg_boat_title"), self._t("upg_boat_prog", cur=base_boats + self.campaign.extra_boats, nxt=base_boats + self.campaign.extra_boats + 1), self._t("upg_boat_desc"), int(upgs["extra_boat"]["cost"]), self.campaign.extra_boats < int(upgs["extra_boat"]["max_level"]), boat_ico),
+            ("boat_capacity", self._t("upg_cap_title"), self._t("upg_cap_prog", cur=base_cap + self.campaign.capacity_upgrades * 2, nxt=base_cap + (self.campaign.capacity_upgrades + 1) * 2), self._t("upg_cap_desc"), int(upgs["boat_capacity"]["cost"]), self.campaign.capacity_upgrades < int(upgs["boat_capacity"]["max_level"]), cap_ico),
+            ("extra_ap", self._t("upg_ap_title"), self._t("upg_ap_prog", cur=base_ap + self.campaign.ap_upgrades, nxt=base_ap + self.campaign.ap_upgrades + 1), self._t("upg_ap_desc"), int(upgs["extra_ap"]["cost"]), self.campaign.ap_upgrades < int(upgs["extra_ap"]["max_level"]), dike_ico),
         ]
 
-        uy = ly + 36
+        uy = ly + 34
         for key, title, prog, desc, cost, not_maxed, ico in fleet_items:
-            uh = 152
+            uh = 154
             _draw_panel(self.screen, (rx, uy, rw, uh), bg=PANEL_BG, border=PANEL_BORDER, radius=12)
             self.screen.blit(ico, (rx + 16, uy + 16))
             self.screen.blit(self.fonts["h3"].render(title, True, TEXT_MAIN), (rx + 70, uy + 14))
             self.screen.blit(self.fonts["small_b"].render(prog if not_maxed else self._t("btn_maxed"), True, ACCENT_TEAL), (rx + 70, uy + 40))
-            _draw_wrapped(self.screen, self.fonts["small"], desc, TEXT_MUTED, rx + 16, uy + 68, rw - 32, 18)
+            _draw_wrapped(self.screen, self.fonts["small"], desc, TEXT_MUTED, rx + 16, uy + 68, rw - 32, 17)
 
             can_buy = not_maxed and self.campaign.credits >= cost
             if not not_maxed:
-                self._register_btn((rx + 16, uy + 108, rw - 32, 34), self._t("btn_maxed"), lambda: None, bg=(20, 38, 36), border=ACCENT_TEAL, text_col=ACCENT_TEAL, font_key="small_b", enabled=False)
+                self._register_btn((rx + 16, uy + 110, rw - 32, 34), self._t("btn_maxed"), lambda: None, bg=(20, 38, 36), border=ACCENT_TEAL, text_col=ACCENT_TEAL, font_key="small_b", enabled=False)
             elif can_buy:
                 def _buy_upg(k=key, c_val=cost):
                     self.campaign.credits -= c_val
@@ -1192,14 +1251,13 @@ class WouriShieldApp:
                     self.audio.play_sfx("upgrade")
                     self._toast("Upgrade purchased!", ACCENT_GREEN, 2.0)
 
-                self._register_btn((rx + 16, uy + 108, rw - 32, 34), self._t("btn_purchase", cost=cost), _buy_upg, bg=(24, 52, 74), border=ACCENT_CYAN, font_key="small_b")
+                self._register_btn((rx + 16, uy + 110, rw - 32, 34), self._t("btn_purchase", cost=cost), _buy_upg, bg=(24, 52, 74), border=ACCENT_CYAN, font_key="small_b")
             else:
-                self._register_btn((rx + 16, uy + 108, rw - 32, 34), self._t("btn_need_cr", cost=cost), lambda: None, bg=(22, 28, 40), border=PANEL_BORDER, text_col=TEXT_DIM, font_key="small_b", enabled=False)
+                self._register_btn((rx + 16, uy + 110, rw - 32, 34), self._t("btn_need_cr", cost=cost), lambda: None, bg=(22, 28, 40), border=PANEL_BORDER, text_col=TEXT_DIM, font_key="small_b", enabled=False)
             uy += uh + 14
 
-        # Bottom Navigation Bar
-        _draw_panel(self.screen, (28, H - 72, W - 56, 56), bg=(14, 24, 40), border=PANEL_BORDER, radius=12)
-        self._register_btn((42, H - 64, 188, 40), self._t("btn_back_districts"), self.go_districts, bg=PANEL_ALT, border=PANEL_BORDER, font_key="small_b")
+        _draw_panel(self.screen, (26, H - 70, W - 52, 54), bg=(14, 24, 40), border=PANEL_BORDER, radius=12)
+        self._register_btn((40, H - 62, 188, 38), self._t("btn_back_districts"), self.go_districts, bg=PANEL_ALT, border=PANEL_BORDER, font_key="small_b")
 
         next_lvl = min(3, max(self.campaign.completed_levels.keys(), default=0) + 1)
         nxt_cfg = self.levels[next_lvl - 1]
@@ -1209,10 +1267,10 @@ class WouriShieldApp:
                 True,
                 TEXT_MAIN,
             ),
-            (250, H - 53),
+            (248, H - 51),
         )
         self._register_btn(
-            (W - 280, H - 64, 236, 40),
+            (W - 278, H - 62, 236, 38),
             self._t("btn_deploy", n=next_lvl),
             lambda: self.start_level(next_lvl),
             bg=ACCENT_GREEN,
@@ -1221,26 +1279,28 @@ class WouriShieldApp:
             font_key="body_b",
         )
 
+    # ------------------------------------------------------------------
+    # 5. MISSION DEBRIEF & M3 AI EVALUATION BENCHMARK
+    # ------------------------------------------------------------------
     def _render_results(self) -> None:
         self.screen.fill(BG_DARK)
         s = self.last_summary
 
-        # Top Banner
         if s is not None:
             b_bg = (14, 44, 38) if s.won else (52, 20, 26)
             b_bd = ACCENT_GREEN if s.won else ACCENT_RED
-            _draw_panel(self.screen, (0, 0, W, 90), bg=b_bg, border=b_bd, radius=0, border_w=2)
+            _draw_panel(self.screen, (0, 0, W, 86), bg=b_bg, border=b_bd, radius=0, border_w=2)
             badge = self._t("res_won_badge") if s.won else self._t("res_lost_badge")
-            _draw_pill(self.screen, self.fonts, 28, 14, badge, (20, 83, 45) if s.won else (90, 22, 30), (187, 247, 208) if s.won else (254, 202, 202), b_bd)
+            _draw_pill(self.screen, self.fonts, 26, 12, badge, (20, 83, 45) if s.won else (90, 22, 30), (187, 247, 208) if s.won else (254, 202, 202), b_bd)
             title = self._t("res_won_title" if s.won else "res_lost_title", name=s.district_name.upper(), pct=s.survival_pct)
-            self.screen.blit(self.fonts["h1"].render(title, True, TEXT_MAIN), (28, 46))
+            self.screen.blit(self.fonts["h1"].render(title, True, TEXT_MAIN), (26, 44))
         else:
-            _draw_panel(self.screen, (0, 0, W, 90), bg=(22, 24, 48), border=ACCENT_PURPLE, radius=0, border_w=2)
-            _draw_pill(self.screen, self.fonts, 28, 14, "M3 EVALUATION LAB", (59, 28, 92), (233, 213, 255), ACCENT_PURPLE)
-            self.screen.blit(self.fonts["h1"].render(self._t("bench_hdr"), True, TEXT_MAIN), (28, 46))
+            _draw_panel(self.screen, (0, 0, W, 86), bg=(22, 24, 48), border=ACCENT_PURPLE, radius=0, border_w=2)
+            _draw_pill(self.screen, self.fonts, 26, 12, "M3 EVALUATION LAB", (59, 28, 92), (233, 213, 255), ACCENT_PURPLE)
+            self.screen.blit(self.fonts["h1"].render(self._t("bench_hdr"), True, TEXT_MAIN), (26, 44))
         self._draw_top_utilities()
 
-        lx, ly, lw, lh = 28, 110, 470, 510
+        lx, ly, lw, lh = 26, 106, 470, 514
         _draw_panel(self.screen, (lx, ly, lw, lh), bg=PANEL_BG, border=PANEL_BORDER, radius=14)
 
         if s is not None:
@@ -1268,10 +1328,8 @@ class WouriShieldApp:
             tc = self.fonts["h2"].render(f"+{s.total_credits_earned:,} CR", True, (254, 240, 138))
             self.screen.blit(tc, (lx + lw - 36 - tc.get_width(), ly + lh - 59))
         else:
-            # Per-District Benchmark Table when opened directly from Main Menu
             self.screen.blit(self.fonts["h2"].render("PER-DISTRICT SURVIVAL (%)", True, ACCENT_AMBER), (lx + 22, ly + 18))
-            hdr = self.fonts["small_b"].render("Model                        Lvl1   Lvl2   Lvl3   Win%", True, TEXT_MUTED)
-            self.screen.blit(hdr, (lx + 22, ly + 64))
+            self.screen.blit(self.fonts["small_b"].render("Model                        Lvl1   Lvl2   Lvl3   Win%", True, TEXT_MUTED), (lx + 22, ly + 64))
             ry = ly + 96
             for m in self.benchmark_data.get("models", []):
                 pl = m.get("per_level", {})
@@ -1279,19 +1337,19 @@ class WouriShieldApp:
                 col = ACCENT_GREEN if m["tier"] == 2 else (ACCENT_CYAN if m["tier"] == 1 else (ACCENT_AMBER if m["tier"] == 0 else TEXT_MUTED))
                 self.screen.blit(self.fonts["body_b"].render(short, True, col), (lx + 22, ry))
                 vals = f"{pl.get('level1_makepe', 0):5.1f}  {pl.get('level2_ndogpassi', 0):5.1f}  {pl.get('level3_bonaberi', 0):5.1f}  {m['win_rate_pct']:4.0f}%"
-                self.screen.blit(self.fonts["body"].render(vals, True, TEXT_MAIN), (lx + 215, ry))
+                self.screen.blit(self.fonts["body"].render(vals, True, TEXT_MAIN), (lx + 210, ry))
                 pygame.draw.line(self.screen, (30, 48, 72), (lx + 22, ry + 32), (lx + lw - 22, ry + 32))
                 ry += 48
 
             _draw_wrapped(
                 self.screen,
                 self.fonts["small"],
-                f"ML Flood Predictor: scikit-learn RandomForestRegressor (28 trees, 13 hydrological features) trained on Douala flood trajectories. Out-of-sample R² = {self.benchmark_data.get('ml_predictor_r2', 0.99):.4f}.",
+                f"ML Flood Predictor: scikit-learn RandomForestRegressor (28 trees, 13 hydrological features) trained on Douala 16x11 flood trajectories. Out-of-sample R² = {self.benchmark_data.get('ml_predictor_r2', 0.99):.4f}.",
                 TEXT_MUTED,
                 lx + 22,
-                ly + 310,
+                ly + 312,
                 lw - 44,
-                20,
+                19,
             )
 
             def _rerun():
@@ -1302,8 +1360,7 @@ class WouriShieldApp:
 
             self._register_btn((lx + 22, ly + lh - 72, lw - 44, 50), self._t("btn_run_bench"), _rerun, bg=(46, 26, 78), border=ACCENT_PURPLE, text_col=(233, 213, 255), font_key="body_b")
 
-        # Right Panel: M3 AI Evaluation Bar Chart
-        rx, rw = 522, W - 522 - 28
+        rx, rw = 520, W - 520 - 26
         _draw_panel(self.screen, (rx, ly, rw, lh), bg=PANEL_BG, border=ACCENT_PURPLE, radius=14)
         _draw_pill(
             self.screen,
@@ -1327,8 +1384,7 @@ class WouriShieldApp:
         }
         by = ly + 118
         track_w = rw - 48
-        t0_val = 50.0
-        t2_val = 70.0
+        t0_val, t2_val = 50.0, 70.0
         for m in self.benchmark_data.get("models", []):
             tier = m["tier"]
             pct = float(m["avg_survival_pct"])
@@ -1337,8 +1393,7 @@ class WouriShieldApp:
             elif tier == 2:
                 t2_val = pct
             col = bar_colors.get(tier, TEXT_MAIN)
-            name = m[f"name_{self.lang}"]
-            self.screen.blit(self.fonts["body_b"].render(name, True, TEXT_MAIN), (rx + 24, by))
+            self.screen.blit(self.fonts["body_b"].render(m[f"name_{self.lang}"], True, TEXT_MAIN), (rx + 24, by))
             ptxt = self.fonts["body_b"].render(f"{pct:.1f}%", True, col)
             self.screen.blit(ptxt, (rx + rw - 24 - ptxt.get_width(), by))
 
@@ -1354,30 +1409,21 @@ class WouriShieldApp:
             (rx + 34, ly + lh - 49),
         )
 
-        # Bottom Navigation Bar
         if s is not None:
-            self._register_btn((28, H - 70, 210, 48), self._t("btn_retry"), lambda: self.start_level(s.level_number), bg=PANEL_ALT, border=PANEL_BORDER, font_key="body_b")
-            self._register_btn((256, H - 70, 300, 48), self._t("btn_open_lab_spend"), self.go_shop, bg=(46, 26, 78), border=ACCENT_PURPLE, text_col=(233, 213, 255), font_key="body_b")
+            self._register_btn((26, H - 68, 210, 48), self._t("btn_retry"), lambda: self.start_level(s.level_number), bg=PANEL_ALT, border=PANEL_BORDER, font_key="body_b")
+            self._register_btn((254, H - 68, 300, 48), self._t("btn_open_lab_spend"), self.go_shop, bg=(46, 26, 78), border=ACCENT_PURPLE, text_col=(233, 213, 255), font_key="body_b")
             nxt = min(3, s.level_number + 1)
             nxt_name = self.levels[nxt - 1][f"name_{self.lang}"].split("/")[0].strip().upper()
-            self._register_btn(
-                (W - 340, H - 70, 312, 48),
-                self._t("btn_next_dist", name=nxt_name),
-                lambda: self.start_level(nxt),
-                bg=ACCENT_ORANGE,
-                border=(253, 186, 116),
-                text_col=(255, 255, 255),
-                font_key="h3",
-            )
+            self._register_btn((W - 338, H - 68, 312, 48), self._t("btn_next_dist", name=nxt_name), lambda: self.start_level(nxt), bg=ACCENT_ORANGE, border=(253, 186, 116), text_col=(255, 255, 255), font_key="h3")
         else:
-            self._register_btn((28, H - 70, 210, 48), self._t("btn_main_menu"), self.go_menu, bg=PANEL_ALT, border=PANEL_BORDER, font_key="body_b")
-            self._register_btn((W - 280, H - 70, 252, 48), self._t("btn_districts"), self.go_districts, bg=ACCENT_ORANGE, border=(253, 186, 116), text_col=(255, 255, 255), font_key="h3")
+            self._register_btn((26, H - 68, 210, 48), self._t("btn_main_menu"), self.go_menu, bg=PANEL_ALT, border=PANEL_BORDER, font_key="body_b")
+            self._register_btn((W - 278, H - 68, 252, 48), self._t("btn_districts"), self.go_districts, bg=ACCENT_ORANGE, border=(253, 186, 116), text_col=(255, 255, 255), font_key="h3")
 
     def _render_toast(self) -> None:
         if time.time() < self.toast_until and self.toast_text:
             t = self.fonts["body_b"].render(self.toast_text, True, TEXT_MAIN)
-            cx = (self.GRID_X0 + 300) if self.mode == "play" else (W // 2)
-            ty = (self.GRID_Y0 + 12) if self.mode == "play" else 74
+            cx = (self.GRID_X0 + (16 * self.TILE_SIZE) // 2) if self.mode == "play" else (W // 2)
+            ty = (self.GRID_Y0 + 12) if self.mode == "play" else 70
             r = pygame.Rect(cx - (t.get_width() + 34) // 2, ty, t.get_width() + 34, 34)
             _draw_panel(self.screen, r, bg=(12, 22, 38), border=self.toast_color, radius=17, alpha=238)
             self.screen.blit(t, (r.x + 17, r.y + 7))
@@ -1409,21 +1455,43 @@ class WouriShieldApp:
         elif self.mode == "results":
             self._render_results()
         self._render_toast()
+
+        # Present virtual 1280x720 canvas cleanly onto actual (resizable/fullscreen) display
+        self._update_viewport()
+        if self._view_rect.size == (W, H) and self._view_rect.topleft == (0, 0):
+            self.window.blit(self.screen, (0, 0))
+        else:
+            self.window.fill((6, 10, 18))
+            scaled = pygame.transform.smoothscale(self.screen, self._view_rect.size)
+            self.window.blit(scaled, self._view_rect.topleft)
         pygame.display.flip()
 
     def handle_event(self, event: pygame.event.Event) -> None:
         if event.type == pygame.QUIT:
             self.running = False
             return
+        if event.type == pygame.VIDEORESIZE and not self.is_fullscreen and not self.headless:
+            self.window = pygame.display.set_mode((max(960, event.w), max(540, event.h)), pygame.RESIZABLE)
+            self._update_viewport()
+            return
         if event.type == pygame.KEYDOWN:
+            if event.key == pygame.K_F11:
+                self.toggle_fullscreen()
+                return
             if event.key == pygame.K_ESCAPE:
                 if self.show_howto:
                     self.show_howto = False
+                elif self.selected_boat_id is not None:
+                    self.selected_boat_id = None
                 elif self.mode != "menu":
                     self.go_menu()
             elif self.mode == "play" and self.game is not None:
                 if event.key == pygame.K_SPACE:
                     self._execute_turn()
+                elif event.key == pygame.K_s:
+                    self.active_tool = "smart"
+                    self.selected_boat_id = None
+                    self.audio.play_sfx("select")
                 elif event.key == pygame.K_1:
                     self.active_tool = "dike"
                     self.selected_boat_id = None
@@ -1441,33 +1509,37 @@ class WouriShieldApp:
                 elif event.key == pygame.K_p:
                     self.auto_paused = not self.auto_paused
                     self.audio.play_sfx("select")
-                    self._toast(
-                        self._t("paused_sub") if self.auto_paused else self._t("auto_sub"),
-                        ACCENT_CYAN if self.auto_paused else ACCENT_AMBER,
-                        1.6,
-                    )
+                    self._toast(self._t("paused_sub") if self.auto_paused else self._t("auto_sub"), ACCENT_CYAN if self.auto_paused else ACCENT_AMBER, 1.6)
                 elif event.key == pygame.K_l:
                     self.show_ai_paths = not self.show_ai_paths
                 elif event.key == pygame.K_e:
                     self.show_elevation = not self.show_elevation
                 elif event.key == pygame.K_r:
                     self.start_level(self.selected_level)
-        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-            pos = event.pos
-            # Check UI buttons first
-            for rect, cb in reversed(self._clickables):
-                if rect.collidepoint(pos):
-                    cb()
-                    return
-            # Check tactical grid click during gameplay
-            if self.mode == "play" and self.game is not None:
-                gx0, gy0 = self.GRID_X0, self.GRID_Y0
-                gw = self.game.grid.width * self.TILE_SIZE
-                gh = self.game.grid.height * self.TILE_SIZE
-                if gx0 <= pos[0] < gx0 + gw and gy0 <= pos[1] < gy0 + gh:
-                    gx = (pos[0] - gx0) // self.TILE_SIZE
-                    gy = (pos[1] - gy0) // self.TILE_SIZE
-                    self._handle_grid_click(gx, gy)
+        elif event.type == pygame.MOUSEBUTTONDOWN:
+            if event.button == 3 and self.mode == "play":
+                # Right-click cancels boat selection or returns to Smart Click
+                if self.selected_boat_id is not None:
+                    self.selected_boat_id = None
+                    self.audio.play_sfx("click")
+                elif self.active_tool != "smart":
+                    self.active_tool = "smart"
+                    self.audio.play_sfx("select")
+                return
+            if event.button == 1:
+                pos = self._mouse_canvas_pos(event.pos)
+                for rect, cb in reversed(self._clickables):
+                    if rect.collidepoint(pos):
+                        cb()
+                        return
+                if self.mode == "play" and self.game is not None:
+                    gx0, gy0 = self.GRID_X0, self.GRID_Y0
+                    gw = self.game.grid.width * self.TILE_SIZE
+                    gh = self.game.grid.height * self.TILE_SIZE
+                    if gx0 <= pos[0] < gx0 + gw and gy0 <= pos[1] < gy0 + gh:
+                        gx = (pos[0] - gx0) // self.TILE_SIZE
+                        gy = (pos[1] - gy0) // self.TILE_SIZE
+                        self._handle_grid_click(gx, gy)
 
     def run(self) -> None:
         while self.running:

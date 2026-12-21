@@ -1,12 +1,12 @@
 {
   "game": {
     "title": "Wouri Shield",
-    "grid_cols": 12,
-    "grid_rows": 12,
+    "grid_cols": 16,
+    "grid_rows": 11,
     "base_action_points": 3,
     "base_boat_count": 1,
     "base_boat_capacity": 4,
-    "boat_moves_per_turn": 3,
+    "boat_moves_per_turn": 4,
     "auto_flood_enabled_default": true,
     "auto_flood_interval_sec": 6.5
   },

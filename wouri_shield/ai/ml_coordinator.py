@@ -319,11 +319,11 @@ class PredictiveMLCoordinatorAI(BaseAI):
             if tile.residents > max(b.free_seats for b in free_boats) and len(free_boats) > 1:
                 candidate_slots.append(("rescue", (tile.x, tile.y), None))
 
-        # Add an optional early-shelter return slot for each boat carrying passengers
+        # Add an optional early-shelter return slot only when nearly full & close to shelter
         for b in free_boats:
-            if b.passengers > 0:
-                sh_c, _, _ = nearest_shelter(grid, b.pos, use_astar=True, risk_map=risk_map)
-                if sh_c is not None:
+            if b.passengers >= max(2, b.capacity - 1):
+                sh_c, _, sh_cost = nearest_shelter(grid, b.pos, use_astar=True, risk_map=risk_map)
+                if sh_c is not None and (sh_cost / max(1, b.moves_per_turn)) <= 2.2:
                     candidate_slots.append(("shelter", sh_c, b.boat_id))
 
         n_boats = len(free_boats)
@@ -373,12 +373,12 @@ class PredictiveMLCoordinatorAI(BaseAI):
                 # Check if reachable before ML-predicted submersion AND before storm ends
                 if ml_ttf < travel_t - 0.15:
                     # Predicted to flood before arrival — heavily deprioritize so we save savable groups!
-                    score = -45.0 + pickable - travel_t * 2.5
+                    score = -55.0 + pickable - travel_t * 2.5
                 else:
-                    # High boost for tiles where ML predicts critical T+3 risk (>0.70)
-                    imminent_boost = 3.0 if pred_t3 >= 0.78 else (1.9 if pred_t3 >= 0.60 else 1.0)
-                    urgency = (1.0 + 5.0 * pred_t3) / max(0.60, ml_ttf)
-                    score = (pickable * vuln_mult * imminent_boost * (1.4 + urgency)) / (0.80 + 0.45 * travel_t)
+                    # Strong prioritization of ML-predicted imminent flood zones + efficiency
+                    imminent_boost = 2.4 if pred_t3 >= 0.80 else (1.65 if pred_t3 >= 0.62 else 1.0)
+                    urgency = (0.9 + 4.4 * pred_t3) / max(0.60, ml_ttf)
+                    score = (pickable * vuln_mult * imminent_boost * (1.5 + urgency)) / (0.85 + 0.52 * travel_t)
 
                 util[i, j] = score
                 cached_paths[(i, j)] = (path, travel_t, pred_t3)

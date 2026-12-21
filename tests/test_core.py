@@ -14,12 +14,12 @@ class TestCoreAndAI(unittest.TestCase):
         settings = load_settings()
         levels = list_level_configs()
         self.assertEqual(len(levels), 3)
-        self.assertEqual(settings["game"]["grid_cols"], 12)
-        self.assertEqual(settings["game"]["grid_rows"], 12)
+        self.assertEqual(settings["game"]["grid_cols"], 16)
+        self.assertEqual(settings["game"]["grid_rows"], 11)
         for lvl in levels:
             grid = FloodGrid.from_level_config(lvl, settings)
-            self.assertEqual(grid.width, 12)
-            self.assertEqual(grid.height, 12)
+            self.assertEqual(grid.width, 16)
+            self.assertEqual(grid.height, 11)
             self.assertGreater(len(grid.shelters()), 0)
             self.assertGreater(grid.total_remaining_residents(), 10)
 
@@ -40,7 +40,7 @@ class TestCoreAndAI(unittest.TestCase):
         g_diked = FloodGrid.from_level_config(lvl, seed=99)
 
         # Pick a low urban tile without a dike
-        tx, ty = 5, 6
+        tx, ty = 6, 6
         self.assertTrue(g_diked.place_dike(tx, ty))
         for _ in range(3):
             g_no_dike.step_flood()
@@ -52,7 +52,7 @@ class TestCoreAndAI(unittest.TestCase):
         g_clogged = FloodGrid.from_level_config(lvl, seed=55)
         g_cleared = FloodGrid.from_level_config(lvl, seed=55)
 
-        dx, dy = 6, 6  # Clogged drain in Level 2
+        dx, dy = 7, 6  # Clogged drain in Level 2
         self.assertEqual(g_clogged.get(dx, dy).drain, "clogged")
         self.assertTrue(g_cleared.clear_drain(dx, dy))
         self.assertEqual(g_cleared.get(dx, dy).drain, "clear")
@@ -67,20 +67,20 @@ class TestCoreAndAI(unittest.TestCase):
         state = GameState(level_number=2, ai_agent=ai, seed=42, enable_logging=False)
         self.assertEqual(state.ap, 3)
 
-        ok, _ = state.action_clear_drain(6, 6)
+        ok, _ = state.action_clear_drain(7, 6)
         self.assertTrue(ok)
         self.assertEqual(state.ap, 2)
 
-        ok, _ = state.action_place_dike(4, 6)
+        ok, _ = state.action_place_dike(6, 6)
         self.assertTrue(ok)
         self.assertEqual(state.ap, 1)
 
-        ok, _ = state.action_override_boat(1, (5, 6))
+        ok, _ = state.action_override_boat(1, (12, 7))
         self.assertTrue(ok)
         self.assertEqual(state.ap, 0)
         self.assertIsNotNone(state.current_plan)
         self.assertTrue(state.current_plan.boat_plans[1].is_override)
-        self.assertEqual(state.current_plan.boat_plans[1].target, (5, 6))
+        self.assertEqual(state.current_plan.boat_plans[1].target, (12, 7))
 
         # No AP left
         ok, code = state.action_place_dike(4, 5)
@@ -107,7 +107,8 @@ class TestCoreAndAI(unittest.TestCase):
         self.assertIsNotNone(plan)
         self.assertIsNotNone(plan.risk_heatmap_t3)
         self.assertIsNotNone(plan.field_tip)
-        self.assertEqual(len(plan.risk_heatmap_t3), 12)
+        self.assertEqual(len(plan.risk_heatmap_t3), 11)
+        self.assertEqual(len(plan.risk_heatmap_t3[0]), 16)
         self.assertEqual(len(plan.boat_plans), 2)
         # Multi-agent deconfliction: 2 boats should not target the same non-saturated tile
         targets = [bp.target for bp in plan.boat_plans.values()]

@@ -20,7 +20,7 @@
   - **Dimitri Tchaheu Tchaheu** → Moteur de jeu (`core/`), simulation d'inondation & cartes JSON de Douala, interface Pygame (`ui/`) & intégration
   - **Ngongbi Laison Chiabi** → Modèles IA (`ai/` : Baseline, A\* Risque, ML Prédictif + Explicabilité S2), script d'évaluation/benchmark (M3), tests unitaires & documentation (diagramme/README)
 - **Plan de réutilisation (bibliothèques, assets, modèles)** : Python (`pygame` 2.6 pour le rendu 2D, `numpy` & `scikit-learn` pour le modèle prédictif, `unittest` de la stdlib pour les tests unitaires), assets CC0 1.0 de **Kenney** (*Interface Sounds*, *Topdown Shooter*, *Roguelike Modern City*) et **OpenGameArt** (*Rain on Window Loop*), icônes vectorielles PNG via Pillow, et assistant IA déclaré dans le README (liste complète dans `assets/LICENSES.md`).
-- **Plus gros risque aujourd'hui** : Trop complexifier la simulation d'eau ou l'UI de boutique au détriment de la boucle jouable et de l'évaluation IA. **Parade** : garder une grille 12×12 simple au tour par tour, livrer un prototype jouable M1 à 11h30, puis ajouter l'IA Tier 1/2 et le benchmark avant le polish visuel.
+- **Plus gros risque aujourd'hui** : Trop complexifier la simulation d'eau ou l'UI de boutique au détriment de la boucle jouable et de l'évaluation IA. **Parade** : garder une grille panoramique 16×11 claire, livrer un prototype jouable M1 à 11h30, puis ajouter l'IA Tier 1/2 et le benchmark avant le polish visuel.
 
 ---
 

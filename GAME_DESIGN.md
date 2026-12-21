@@ -20,7 +20,7 @@
   - **Dimitri Tchaheu Tchaheu** → Core game engine (`core/`), flood simulation & Douala JSON maps, Pygame interface (`ui/`) & integration
   - **Ngongbi Laison Chiabi** → AI models (`ai/`: Baseline, Risk A\*, Predictive ML + Explainability S2), evaluation/benchmark script (M3), unit tests & documentation (architecture diagram/README)
 - **Reuse plan (libraries, assets, models)**: Python (`pygame` 2.6 for 2D rendering, `numpy` & `scikit-learn` for the predictive model, stdlib `unittest` for unit tests), CC0 1.0 assets from **Kenney** (*Interface Sounds*, *Topdown Shooter*, *Roguelike Modern City*) and **OpenGameArt** (*Rain on Window Loop*), custom vector PNG icons via Pillow, and AI coding assistant declared in the README (full list in `assets/LICENSES.md`).
-- **Biggest risk for your project today**: Overcomplicating water physics or the upgrade shop UI at the expense of the playable loop and AI evaluation. **Mitigation**: Keep a clean 12×12 turn-based grid, ship a playable M1 prototype by 11:30, then add Tier 1/2 AI and the M3 benchmark before visual polish.
+- **Biggest risk for your project today**: Overcomplicating water physics or the upgrade shop UI at the expense of the playable loop and AI evaluation. **Mitigation**: Keep a clean 16×11 widescreen grid, ship a playable M1 prototype by 11:30, then add Tier 1/2 AI and the M3 benchmark before visual polish.
 
 ---
 

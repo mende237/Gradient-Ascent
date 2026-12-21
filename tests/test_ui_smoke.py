@@ -41,11 +41,10 @@ class TestUISmoke(unittest.TestCase):
             app.start_level(2)
             app.render_frame()
 
-            # Perform drain clear + dike + override + execute turn
-            app.active_tool = "drain"
-            app._handle_grid_click(6, 6)
-            app.active_tool = "dike"
-            app._handle_grid_click(4, 6)
+            # Perform Smart Click drain clear + dike + execute turn
+            app.active_tool = "smart"
+            app._handle_grid_click(7, 6)  # clogged drain -> auto clears!
+            app._handle_grid_click(6, 6)  # clinic urban tile -> auto places dike!
             app.render_frame()
             app._execute_turn()
             app.render_frame()
