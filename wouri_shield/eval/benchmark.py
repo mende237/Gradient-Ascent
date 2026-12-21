@@ -1,4 +1,4 @@
-"""M3 Automated Evaluation Benchmark: Random vs Tier 0 Greedy vs Tier 1 Risk A* vs Tier 2 Predictive ML.
+"""Automated AI Evaluation Benchmark: Random vs Tier 0 Greedy vs Tier 1 Risk A* vs Tier 2 Predictive ML.
 
 Runs autonomous multi-seed simulations across all 3 Douala districts (Makepe, Ndogpassi, Bonaberi)
 and records survival rate (%), vulnerable clinic rescues, and Resilience Credits earned.
@@ -130,7 +130,7 @@ def load_or_run_benchmark(num_seeds: int = 10) -> Dict[str, Any]:
 
 
 def print_report(data: Dict[str, Any]) -> None:
-    print("\n=== WOURI SHIELD — M3 AI EVALUATION BENCHMARK ===")
+    print("\n=== WOURI SHIELD — AI EVALUATION BENCHMARK ===")
     print(f"Config: {data['num_seeds']} seeds x 3 Douala districts | Fleet: {data['boats']} boats | ML Predictor R^2: {data['ml_predictor_r2']:.4f}\n")
     header = f"{'Model':<38} | {'Avg Surv%':>9} | {'Lvl1':>6} | {'Lvl2':>6} | {'Lvl3':>6} | {'Win%':>6} | {'Credits':>7}"
     print(header)

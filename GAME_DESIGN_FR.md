@@ -14,11 +14,11 @@
 - **Composant IA et pourquoi cette technique** : Progression sur **3 paliers de modèles d'IA réels respectant la navigation sur eau** :
   1. **Tier 0 — Baseline Glouton** : BFS non pondéré vers le groupe accessible par eau le plus proche ; ignore la montée des eaux, les courants profonds (`2 MP`) et les doublons entre bateaux.
   2. **Tier 1 — Planificateur A\* Pondéré Risque** : calcule des trajets sûrs minimisant le coût réel en évitant les courants forts et priorise par temps restant avant submersion mortelle (`85 %`) et vulnérabilité.
-  3. **Tier 2 — IA Prédictive ML + Coordinateur Multi-Agents** : un modèle **`scikit-learn` `RandomForestRegressor`** (28 arbres, 13 variables hydro-spatiales, **`R² = 0,9978`** hors échantillon) prédit la heatmap de risque à `T+3` tours, répartit plusieurs bateaux sans doublon via l'**algorithme hongrois (`scipy.optimize.linear_sum_assignment`)**, et affiche un **Conseil Terrain IA** en temps réel (**S2**).
+  3. **Tier 2 — IA Prédictive ML + Coordinateur Multi-Agents** : un modèle **`scikit-learn` `RandomForestRegressor`** (28 arbres, 13 variables hydro-spatiales, **`R² = 0,9978`** hors échantillon) prédit la heatmap de risque à `T+3` tours, répartit plusieurs bateaux sans doublon via l'**algorithme hongrois (`scipy.optimize.linear_sum_assignment`)**, et affiche un **Conseil Terrain IA** en temps réel.
 - **Baseline de comparaison** : **Agent Aléatoire** + **Tier 0 Glouton** évalués en mode autonome sur les 3 quartiers de Douala × 12 graines météo (`wouri_shield/eval/benchmark.py`).
 - **Rôles (nom → rôle)** :
   - **Dimitri Tchaheu Tchaheu** → Moteur de simulation (`core/`), cartes JSON 16×11 de Douala, assets vectoriels SVG/PNG, animations d'eau 60 FPS, interface Pygame bilingue (`ui/`) & intégration
-  - **Ngongbi Laison Chiabi** → Modèles IA (`ai/` : Aléatoire, Glouton, A\* Risque, ML Prédictif + Multi-Agents Hongrois + Explicabilité S2), benchmark M3 (`eval/`), tests unitaires (`tests/`) & documentation
+  - **Ngongbi Laison Chiabi** → Modèles IA (`ai/` : Aléatoire, Glouton, A\* Risque, ML Prédictif + Multi-Agents Hongrois + Explicabilité), benchmark d'évaluation (`eval/`), tests unitaires (`tests/`) & documentation
 - **Plan de réutilisation (bibliothèques, assets, modèles)** : Python (`pygame` 2.6 avec chargement SVG natif, `numpy`, `scikit-learn`, `scipy`, `joblib`, `pillow`, `unittest` stdlib), audio CC0 1.0 de **Kenney** (*Interface Sounds*) et **OpenGameArt** (4 musiques de fond CC0 + *Rain on Window Loop*), pack SVG original et badges compteurs bateaux PNG haute définition générés par scripts (`tools/`), ainsi que l'illustration de menu IA et l'assistant de code déclarés dans `assets/LICENSES.md` et le README.
 - **Plus gros risque & parade** : Concilier navigation stricte sur eau uniquement et lisibilité/urgence du gameplay. **Parade** : des canaux de drainage typiques de Douala (*marigots*) relient dès le Tour 1 l'estuaire du Wouri aux embarcadères des abris en zone haute, complétés par le *Clic Malin* et une auto-crue pausable (`6,5 s`).
 
@@ -35,7 +35,7 @@
   - À **`>= 85 %` d'eau**, les habitants encore présents **meurent** : la case affiche un marqueur rouge de perte (`X -N`), déclenche une alerte sonore et incrémente le compteur **`MORTS`** dans la barre supérieure.
 
 ### Pilotage IA supervisé & Auto-Crue pausable (`6,5 s`)
-1. **Phase 1 — Plan IA & Explicabilité (S2)** : chaque tour, le modèle équipé affiche les trajets navigables en pointillés, les crochets de ciblage, l'explication détaillée par bateau et (au Tier 2) la **heatmap ML `T+3`** + un **Conseil Terrain IA** pulsant en turquoise. Un sélecteur **`T0 / T1 / T2`** permet de comparer en direct les modèles débloqués sur le même tour.
+1. **Phase 1 — Plan IA & Explicabilité** : chaque tour, le modèle équipé affiche les trajets navigables en pointillés, les crochets de ciblage, l'explication détaillée par bateau et (au Tier 2) la **heatmap ML `T+3`** + un **Conseil Terrain IA** pulsant en turquoise. Un sélecteur **`T0 / T1 / T2`** permet de comparer en direct les modèles débloqués sur le même tour.
 2. **Phase 2 — Actions Terrain ergonomiques (`3 PA` / tour + Clic Malin)** :
    - **Clic Malin (`[S]`, actif par défaut)** : un seul clic suffit — cliquer un **drain bouché** le cure (`1 PA`), cliquer un **bateau** puis une zone navigable le redirige (`1 PA`), cliquer une **case urbaine sèche/peu inondée** pose une digue (`1 PA`). **Clic droit** annule la sélection.
    - Boutons dédiés avec icônes SVG (`[1] Digue`, `[2] Drain`, `[3] Rediriger`) + prévisualisation de l'action sous la carte au survol.
@@ -63,14 +63,14 @@
 | **Flotte** | **Capacité Bateau +2** (jusqu'à 8) | 400 CR | Passe de 4 → 6 → 8 places par bateau (moins d'allers-retours aux abris). |
 | **Terrain** | **Équipe Terrain (+1 PA)** (jusqu'à 5) | 500 CR | Permet davantage de digues, curages de drains et redirections chaque tour. |
 
-### Les 3 Quartiers de Douala (Cartes JSON panoramiques `16×11` — S1 & S3)
+### Les 3 Quartiers de Douala (Cartes JSON panoramiques `16×11`)
 1. **Niveau 1 — Makepe / Bepanda *(Pluie Saisonnière Intense)*** : 15 tours, 18 habitants, 1 dispensaire, 2 drains bouchés, objectif `>= 65 %`.
 2. **Niveau 2 — Ndogpassi / Mabanda *(Orage Violent + Drains Bouchés)*** : 18 tours, 24 habitants, 2 dispensaires, 4 drains bouchés créant des montées mortelles rapides, objectif `>= 70 %`.
 3. **Niveau 3 — Bonabéri / Estuaire du Wouri *(Grande Marée + Orage Extrême)*** : 20 tours, 30 habitants, 3 dispensaires, 4 drains bouchés + forte poussée de marée depuis le Wouri, objectif `>= 75 %`.
 
 ---
 
-## 4. Résultats Quantitatifs du Benchmark M3
+## 4. Résultats Quantitatifs du Benchmark IA
 
 Évaluation autonome sur **12 graines météo × 3 quartiers de Douala** (2 bateaux, navigation stricte sur eau, sans action humaine ; **`R² = 0,9978`** hors échantillon pour le `RandomForestRegressor`) :
 
@@ -100,16 +100,16 @@ Gradient-Ascent/
 │   │   └── boat_badges/                 # 7 badges compteurs bateaux PNG haute def + LEDs
 │   └── svg/                             # 19 tuiles & entités vectorielles SVG originales
 ├── tools/
-│   ├── build_svg_assets.py              # Script reproductible de génération SVG (S4)
-│   └── build_boat_badges.py             # Script reproductible des badges bateaux PNG (S4)
+│   ├── build_svg_assets.py              # Script reproductible de génération SVG
+│   └── build_boat_badges.py             # Script reproductible des badges bateaux PNG
 ├── tests/
 │   ├── test_core.py                     # Tests unitaires hydrologie, navigation eau, seuil mortel & IA
 │   └── test_ui_smoke.py                 # Tests UI 5 écrans, FR/EN et auto-crue pausable
 └── wouri_shield/
     ├── i18n.py                          # Dictionnaire complet bilingue EN / FR
     ├── config/
-    │   ├── settings.json                # Paramètres physique, économie & upgrades (S3)
-    │   └── levels/                      # 3 cartes JSON 16x11 de Douala (S1, S3)
+    │   ├── settings.json                # Paramètres physique, économie & upgrades
+    │   └── levels/                      # 3 cartes JSON 16x11 de Douala
     ├── core/
     │   ├── entities.py                  # Tile, Boat, AIPlan, FieldTip, CampaignState
     │   ├── grid.py                      # FloodGrid hydrologie, canaux, navigation eau & pertes
@@ -121,8 +121,8 @@ Gradient-Ascent/
     │   ├── ml_coordinator.py            # Tier 2 RandomForest T+3 + Multi-Agents hongrois
     │   └── factory.py                   # Fabrique des paliers d'IA
     ├── eval/
-    │   ├── benchmark.py                 # Script d'évaluation M3 multi-graines
-    │   └── benchmark_results.json       # Résultats M3 affichés dans le jeu
+    │   ├── benchmark.py                 # Script d'évaluation multi-graines
+    │   └── benchmark_results.json       # Résultats d'évaluation affichés dans le jeu
     └── ui/
         ├── app.py                       # App Pygame 5 écrans (carte 16x11, Clic Malin, F11)
         ├── assets.py                    # Chargeur SVG/PNG avec cache

@@ -715,7 +715,7 @@ class WouriShieldApp:
             font_key="small_b",
         )
 
-        # Full-width M3 AI Benchmark button (1-click access for jury demo!)
+        # Full-width AI Benchmark button (1-click access)
         self._register_btn(
             (lx, by + 138, cw, 48),
             self._t("btn_benchmark"),
@@ -751,7 +751,7 @@ class WouriShieldApp:
         _draw_wrapped(self.screen, self.fonts["small"], self._t("ai_prog_desc"), TEXT_MAIN, W - 384, H - 134, 324, 17)
         self.screen.blit(
             self.fonts["tiny"].render(
-                f"M3 Benchmark ML R² = {self.benchmark_data.get('ml_predictor_r2', 0.99):.3f} · 16x11 SVG Map · CC0 Audio",
+                f"AI Benchmark ML R² = {self.benchmark_data.get('ml_predictor_r2', 0.99):.3f} · 16x11 SVG Map · CC0 Audio",
                 True,
                 TEXT_MUTED,
             ),
@@ -1265,7 +1265,7 @@ class WouriShieldApp:
 
         self._register_btn((rx + rw - 92, 99, 80, 28), self._t("btn_ai_lab"), self.go_shop, bg=(42, 26, 72), border=ACCENT_PURPLE, text_col=(233, 213, 255), radius=8, font_key="tiny")
 
-        # 2. Explainable AI Inspector (S2) — Tight, dynamic, zero empty void!
+        # 2. Explainable AI Inspector — Tight, dynamic, zero empty void!
         _draw_panel(self.screen, (rx, 144, rw, 246), bg=PANEL_BG, border=PANEL_BORDER, radius=12)
         self.screen.blit(self.fonts["small_b"].render(self._t("explainer_title"), True, ACCENT_CYAN), (rx + 12, 154))
 
@@ -1509,7 +1509,7 @@ class WouriShieldApp:
         )
 
     # ------------------------------------------------------------------
-    # 5. MISSION DEBRIEF & M3 AI EVALUATION BENCHMARK
+    # 5. MISSION DEBRIEF & AI EVALUATION BENCHMARK
     # ------------------------------------------------------------------
     def _render_results(self) -> None:
         self.screen.fill(BG_DARK)
@@ -1525,7 +1525,7 @@ class WouriShieldApp:
             self.screen.blit(self.fonts["h1"].render(title, True, TEXT_MAIN), (26, 44))
         else:
             _draw_panel(self.screen, (0, 0, W, 86), bg=(22, 24, 48), border=ACCENT_PURPLE, radius=0, border_w=2)
-            _draw_pill(self.screen, self.fonts, 26, 12, "M3 EVALUATION LAB", (59, 28, 92), (233, 213, 255), ACCENT_PURPLE)
+            _draw_pill(self.screen, self.fonts, 26, 12, "AI EVALUATION LAB", (59, 28, 92), (233, 213, 255), ACCENT_PURPLE)
             self.screen.blit(self.fonts["h1"].render(self._t("bench_hdr"), True, TEXT_MAIN), (26, 44))
         self._draw_top_utilities()
 
@@ -1585,7 +1585,7 @@ class WouriShieldApp:
                 self.audio.play_sfx("select")
                 self.benchmark_data = run_benchmark(num_seeds=8, boats=2, save=True)
                 self.audio.play_sfx("confirm")
-                self._toast("Live M3 benchmark updated!", ACCENT_GREEN, 2.5)
+                self._toast("Live AI benchmark updated!", ACCENT_GREEN, 2.5)
 
             self._register_btn((lx + 22, ly + lh - 72, lw - 44, 50), self._t("btn_run_bench"), _rerun, bg=(46, 26, 78), border=ACCENT_PURPLE, text_col=(233, 213, 255), font_key="body_b")
 

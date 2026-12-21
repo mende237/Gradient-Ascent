@@ -168,7 +168,7 @@ class FloodRiskPredictor:
 
 
 class PredictiveMLCoordinatorAI(BaseAI):
-    """Tier 2 AI: scikit-learn T+3 flood risk predictor + Hungarian multi-boat coordinator + S2 Field Tip."""
+    """Tier 2 AI: scikit-learn T+3 flood risk predictor + Hungarian multi-boat coordinator + Field Tip."""
 
     tier = 2
     name_en = "Tier 2 — Predictive ML + Multi-Agent"
@@ -179,7 +179,7 @@ class PredictiveMLCoordinatorAI(BaseAI):
         self.compute_field_tip = compute_field_tip
 
     def _compute_field_tip(self, grid: FloodGrid, base_risk: List[List[float]]) -> FieldTip:
-        """Use the ML predictor to recommend the highest-impact player field action (S2)."""
+        """Use the ML predictor to recommend the highest-impact player field action."""
         occupied = grid.occupied_tiles()
         if not occupied:
             return FieldTip("none", None, "All residents safe — focus on shelter drop-offs.", "Tous les habitants sont en securite.", 0)

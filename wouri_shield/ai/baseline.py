@@ -1,4 +1,4 @@
-"""Baseline AI agents: Random (M3 benchmark) and Tier 0 Greedy — strictly water-navigable."""
+"""Baseline AI agents: Random (benchmark) and Tier 0 Greedy — strictly water-navigable."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 
 class RandomBaselineAI(BaseAI):
-    """Random agent used solely as lower-bound baseline in M3 evaluation."""
+    """Random agent used solely as lower-bound baseline in evaluation."""
 
     tier = -1
     name_en = "Random Baseline"

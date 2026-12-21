@@ -14,11 +14,11 @@
 - **AI component and why this technique**: Progression across **3 real water-navigating AI model tiers**:
   1. **Tier 0 — Greedy Baseline**: Unweighted BFS to the nearest water-accessible resident group; ignores rising flood risk, deep-current slowdowns (`2 MP`), and multi-boat overlap.
   2. **Tier 1 — Risk-Weighted A\* Planner**: Computes minimum-MP safe water routes avoiding deep currents and prioritizes endangered residents by analytical turns-until-submersion (`< 85%`) and vulnerability.
-  3. **Tier 2 — Predictive ML + Multi-Agent Coordinator**: Uses a **`scikit-learn` `RandomForestRegressor`** (28 trees, 13 spatial-hydrological features, out-of-sample **`R² = 0.9978`**) to predict `T+3` flood risk heatmaps, assigns multiple boats without overlap using the **Hungarian algorithm (`scipy.optimize.linear_sum_assignment`)**, and recommends the highest-impact drain/dike player action on screen (**S2**).
+  3. **Tier 2 — Predictive ML + Multi-Agent Coordinator**: Uses a **`scikit-learn` `RandomForestRegressor`** (28 trees, 13 spatial-hydrological features, out-of-sample **`R² = 0.9978`**) to predict `T+3` flood risk heatmaps, assigns multiple boats without overlap using the **Hungarian algorithm (`scipy.optimize.linear_sum_assignment`)**, and recommends the highest-impact drain/dike player action on screen.
 - **Baseline you will compare against**: **Random Baseline** + **Tier 0 Greedy Baseline** benchmarked autonomously across all 3 Douala maps × 12 weather seeds (`wouri_shield/eval/benchmark.py`).
 - **Roles (name → role)**:
   - **Dimitri Tchaheu Tchaheu** → Core simulation engine (`core/`), Douala 16×11 JSON maps, SVG/PNG vector assets, 60-FPS water FX, bilingual Pygame UI (`ui/`) & integration
-  - **Ngongbi Laison Chiabi** → AI models (`ai/`: Random, Greedy, Risk A\*, Predictive ML + Hungarian Multi-Agent + S2 Explainability), M3 benchmark (`eval/`), unit tests (`tests/`) & documentation
+  - **Ngongbi Laison Chiabi** → AI models (`ai/`: Random, Greedy, Risk A\*, Predictive ML + Hungarian Multi-Agent + Explainability), evaluation benchmark (`eval/`), unit tests (`tests/`) & documentation
 - **Reuse plan (libraries, assets, models)**: Python (`pygame` 2.6 with native SVG loading, `numpy`, `scikit-learn`, `scipy`, `joblib`, `pillow`, stdlib `unittest`), CC0 1.0 audio from **Kenney** (*Interface Sounds*) and **OpenGameArt** (4 CC0 background music loops + *Rain on Window Loop*), original SVG tileset & high-DPI PNG boat counter badges built via scripts (`tools/`), plus AI-generated menu hero art & coding assistant declared in `assets/LICENSES.md` and README.
 - **Biggest risk & mitigation**: Balancing strict water-only boat navigation with engaging flood urgency. **Mitigation**: Authentic Douala stormwater drainage canals (*marigots*) connect the Wouri estuary to northern high-ground shelter docks from Turn 1, while smart-click UX and a pausable 6.5s auto-flood timer keep gameplay responsive and demo-ready.
 
@@ -35,7 +35,7 @@
   - At **`>= 85%` water**, stranded residents **drown**: the tile marks visible casualties (`X -N`), plays an emergency alert, and increments the top-bar **`LOST`** counter.
 
 ### Supervised AI Piloting & Pausable Auto-Flood (`6.5s`)
-1. **Phase 1 — Live AI Plan & Explainability (S2)**: Every turn, the equipped AI displays dashed water routes, target brackets, per-boat urgency explanations, and (at Tier 2) the **`T+3` ML Risk Heatmap** + a pulsing teal **AI Field Tip**. Unlocked AI tiers can also be switched **live (`T0 / T1 / T2`)** mid-turn to compare decisions directly.
+1. **Phase 1 — Live AI Plan & Explainability**: Every turn, the equipped AI displays dashed water routes, target brackets, per-boat urgency explanations, and (at Tier 2) the **`T+3` ML Risk Heatmap** + a pulsing teal **AI Field Tip**. Unlocked AI tiers can also be switched **live (`T0 / T1 / T2`)** mid-turn to compare decisions directly.
 2. **Phase 2 — Ergonomic Player Field Actions (`3 AP` / turn + Smart Click)**:
    - **Smart Click (`[S]`, default)**: One-click contextual controls — click a **clogged drain** to clear it (`1 AP`), click a **boat** then a water target to override (`1 AP`), or click a **dry/shallow urban tile** to place a sandbag dike (`1 AP`). **Right-Click** cancels selection.
    - Explicit tool buttons (`[1] Dike`, `[2] Drain`, `[3] Redirect`) with SVG icons + live hover action preview under the map.
@@ -63,14 +63,14 @@
 | **Fleet** | **Boat Capacity +2** (up to 8) | 400 CR | Increases seats from 4 → 6 → 8 per boat (fewer trips to shelters). |
 | **Field Ops** | **Response Crew (+1 AP)** (up to 5) | 500 CR | Grants additional dikes/drain clears/overrides every turn. |
 
-### The 3 Douala Districts (`16×11` Panoramic JSON Maps — S1 & S3)
+### The 3 Douala Districts (`16×11` Panoramic JSON Maps)
 1. **Level 1 — Makepe / Bepanda *(Seasonal Heavy Rain)***: 15 turns, 18 residents, 1 clinic, 2 clogged drains, target `>= 65%`.
 2. **Level 2 — Ndogpassi / Mabanda *(Flash Storm + Clogged Drains)***: 18 turns, 24 residents, 2 clinics, 4 clogged drains triggering fast lethal pockets, target `>= 70%`.
 3. **Level 3 — Bonabéri / Wouri Estuary *(Wouri High Tide + Extreme Storm)***: 20 turns, 30 residents, 3 clinics, 4 clogged drains + strong northward estuary tidal surge, target `>= 75%`.
 
 ---
 
-## 4. Quantitative M3 Benchmark Results
+## 4. Quantitative Benchmark Results
 
 Autonomous evaluation across **12 weather seeds × 3 Douala districts** (2 rescue boats, water-only navigation, no human interventions; ML `RandomForestRegressor` out-of-sample **`R² = 0.9978`**):
 
@@ -100,16 +100,16 @@ Gradient-Ascent/
 │   │   └── boat_badges/                 # 7 supersampled PNG boat counter badges & seat pips
 │   └── svg/                             # 19 custom SVG vector tiles & tactical entities
 ├── tools/
-│   ├── build_svg_assets.py              # Reproducible SVG tileset generator (S4)
-│   └── build_boat_badges.py             # Reproducible PNG boat badge generator (S4)
+│   ├── build_svg_assets.py              # Reproducible SVG tileset generator
+│   └── build_boat_badges.py             # Reproducible PNG boat badge generator
 ├── tests/
 │   ├── test_core.py                     # Core hydrology, water-nav, lethal & AI unit tests
 │   └── test_ui_smoke.py                 # 5-screen Pygame UI, FR/EN & auto-flood tests
 └── wouri_shield/
     ├── i18n.py                          # Full EN / FR localization dictionary
     ├── config/
-    │   ├── settings.json                # Tunable physics, economy & upgrade config (S3)
-    │   └── levels/                      # 3 Douala 16x11 district JSON maps (S1, S3)
+    │   ├── settings.json                # Tunable physics, economy & upgrade config
+    │   └── levels/                      # 3 Douala 16x11 district JSON maps
     ├── core/
     │   ├── entities.py                  # Tile, Boat, AIPlan, FieldTip, CampaignState
     │   ├── grid.py                      # FloodGrid hydrology, canals, water-nav & casualties
@@ -121,8 +121,8 @@ Gradient-Ascent/
     │   ├── ml_coordinator.py            # Tier 2 RandomForest T+3 predictor + Hungarian MA
     │   └── factory.py                   # AI tier factory
     ├── eval/
-    │   ├── benchmark.py                 # Automated M3 multi-seed evaluation harness
-    │   └── benchmark_results.json       # Cached M3 results displayed in-game
+    │   ├── benchmark.py                 # Automated multi-seed evaluation harness
+    │   └── benchmark_results.json       # Cached benchmark results displayed in-game
     └── ui/
         ├── app.py                       # 5-screen Pygame app (16x11 map, Smart Click, F11)
         ├── assets.py                    # Cached SVG/PNG asset loader

@@ -1,4 +1,4 @@
-"""Unit tests for Wouri Shield core flood physics, game state, AI planners, and ML predictor (S1)."""
+"""Unit tests for Wouri Shield core flood physics, game state, AI planners, and ML predictor."""
 
 import unittest
 
