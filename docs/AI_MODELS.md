@@ -81,6 +81,9 @@ All navigation, movement penalties, and life-or-death rules depend on four tunab
 | `critical_water_level` | **`0.85` (`85%`)** | **Lethal submersion threshold.** Any non-shelter tile reaching `water >= 85%` at the end of a turn drowns all remaining residents on that tile permanently. |
 
 ### Hydrological Update Equations (`FloodGrid.step_flood`)
+
+> **Intuition**: Picture Douala as a gently tilted basin sloping down from elevated northern hills (shelters) toward the Wouri River in the south. Every turn, tropical rain pours over the entire city, the rising river pushes water inland from the southern shoreline, **clogged storm drains act like blocked kitchen sinks** overflowing onto neighboring streets, **cleared drains act like open plugs** draining water away, **sandbag dikes act like temporary mini-walls** blocking 80% of incoming flow, and water naturally spills downhill from higher water surfaces to lower ones.
+
 At the end of each turn `t`, water depth `w_{x,y}` updates across three physical phases:
 
 1. **Stochastic Tropical Rain & Wouri Tidal Surge**:
@@ -132,11 +135,14 @@ class BaseAI(ABC):
 
 ### Strict Water-Only Access & Pathfinding Primitives (`wouri_shield/ai/base.py`)
 1. **Curbside Rescue & Shelter Docking**:
+   - **Intuition**: Real rescue boats float along flooded streets and canals—they cannot drive across dry asphalt or climb onto high-ground embankments. Instead, a boat pulls up right next to a dry shelter's edge to unload passengers, or along the flooded curb of a home to board stranded residents.
    - Because boats require `water >= 0.18` while high-ground shelters are always dry (`water = 0.0`) and some homes sit on the edge of a flooded canal, boats can board residents from their **current tile OR any orthogonally adjacent tile**, and unload passengers from any navigable water tile **orthogonally adjacent to a Shelter** (`grid.shelter_dock_tiles()`).
    - `best_water_path_to_tile(grid, start, target)` evaluates every valid access tile in `grid.rescue_access_tiles(tx, ty)` (the target tile itself if navigable plus its 4 navigable orthogonal neighbors) and returns the minimum-cost navigable route.
 2. **Unweighted Water BFS (`bfs_shortest_path`)** — Used by Random & Tier 0:
+   - **Intuition**: Breadth-First Search spreads outward ripple-by-ripple across flooded tiles, counting every street block as equal (`1` step). It finds the shortest path in *number of tiles*, but it is completely blind to water currents—just like a naive map app that ignores traffic jams and sends you straight into gridlock.
    - Standard FIFO queue over `grid.navigable_neighbors4(x, y)`. Minimizes tile hop count (`1` per edge), completely blind to `2 MP` deep-water current delays.
 3. **Risk-Weighted A\* (`astar_risk_path`)** — Used by Tier 1 & Tier 2:
+   - **Intuition**: Think of Risk-Weighted A\* as a **GPS with live traffic and flood warnings**. It uses Manhattan distance as a compass pointing toward the destination, prefers fast shallow canals (`1 MP`) over slow deep currents (`2 MP`), and uses a tiny tie-breaker (`+0.04 × risk`) so that between two equally fast routes, the boat smoothly chooses the safer channel without wasting time on unnecessary detours.
    - Priority queue minimizing $f(n) = g(n) + h(n)$ over navigable tiles only, where $h(n) = |x_n - x_g| + |y_n - y_g|$ (Manhattan distance, strictly admissible because every real step costs $\ge 1\text{ MP}$).
    - Edge transition cost:
      $$c(u \to v) = \text{movement\_cost}(v) + \begin{cases} 0.04 \cdot \text{risk\_map}[v] & \text{if Tier 2 risk map provided and } v \neq \text{goal} \\ 0 & \text{otherwise} \end{cases}$$
@@ -147,6 +153,9 @@ class BaseAI(ABC):
 ## 4. Model-by-Model Technical Specification
 
 ### 4.1 Random Baseline (`RandomBaselineAI`, Tier -1)
+
+> **Intuition**: Imagine a blindfolded dispatcher throwing darts at a map of Douala—half the time sending a boat toward a random flooded home or shelter, and half the time letting it drift randomly along canals. This gives us an honest scientific **"floor"**: if our smarter AIs beat it by a wide margin, we know they are genuinely making intelligent decisions rather than just getting lucky.
+
 - **Role**: Pure lower-bound reference in the evaluation suite (never playable in campaign).
 - **Behavior**:
   - With probability `0.55`, picks a uniformly random shelter dock (if full) or uniformly random occupied tile and computes an unweighted water BFS path.
@@ -156,6 +165,9 @@ class BaseAI(ABC):
 ---
 
 ### 4.2 Tier 0 — Greedy Baseline (`GreedyBaselineAI`)
+
+> **Intuition**: Picture an impatient rookie dispatcher staring only at the distance ruler: *"Don't overthink it—just drive to whoever is closest right now!"* That simple rule works reasonably well when flooding is mild, but in a real crisis it makes three costly mistakes: it rescues safe houses right next door while a flooded clinic across the canal drowns, it plows straight through slow deep-water currents, and if you have two boats, both race to the exact same house.
+
 - **Role**: Starter AI equipped at the beginning of the campaign; intentionally exposes the failure modes of myopic heuristics.
 - **Decision Policy** (evaluated independently per boat):
   1. If the coordinator issued a manual `override_target`, route directly there via BFS.
@@ -171,8 +183,12 @@ class BaseAI(ABC):
 ---
 
 ### 4.3 Tier 1 — Risk-Weighted A\* Planner (`RiskAStarPlannerAI`)
+
+> **Intuition**: Think of Tier 1 as an **experienced field officer carrying a stopwatch and a flood gauge**. Instead of blindly heading for the nearest roof, it asks three practical questions for every group of residents: *(1) How many turns until the water here hits the lethal `85%` mark? (2) How fast can my boat get there if I steer around slow `2 MP` currents using A\*? (3) Can I actually arrive before they drown, and is this a high-priority clinic?* It only returns to shelter when full, done, or right before the storm clock runs out.
+
 - **Role**: First unlockable AI (`600 CR`). Introduces **movement-cost-aware routing**, **end-of-storm shelter timing**, and **analytical submersion-urgency triage**.
 - **Analytical Fill-Rate Estimator (`estimate_fill_rate`)**:
+  - **Intuition**: Estimates how fast a single tile's water is rising *right now* by adding up the local faucet (rain + nearby tide + clogged drains) and subtracting local drainage (cleared drains + dikes), then dividing the remaining safety margin (`0.85 - water`) by that fill speed to get an approximate countdown in turns.
   Computes an analytical one-step water-rise estimate $\hat{r}(x,y)$ directly from local elevation, `rain_rate`, next-turn Wouri tide push (`dist_shore <= 3`), local & neighbor drain states, and active dike multipliers (clamped to $\ge 0.015$). From this, it derives **Estimated Turns to Lethal Submersion (TTF)**:
   $$\text{TTF}(x,y) = \min\!\left(20.0,\; \frac{\max(0,\; 0.85 - w_{x,y})}{\hat{r}(x,y)}\right)$$
 - **Shelter Return Logic**:
@@ -197,6 +213,9 @@ class BaseAI(ABC):
 ---
 
 ### 4.4 Tier 2 — Predictive ML + Multi-Agent Coordinator (`PredictiveMLCoordinatorAI`)
+
+> **Intuition**: Picture a **modern crisis-command center** combining a meteorologist with a fleet air-traffic controller. First, instead of guessing flood speed from local rules alone, a trained Machine Learning model looks 3 turns into the future across the entire city—capturing downhill water cascades and rising tides before they strike. Second, instead of letting boats pick targets selfishly and overlap, the coordinator views the whole fleet at once and splits assignments like a puzzle so every boat covers a distinct high-risk zone (or teams up deliberately when a clinic has more patients than one boat can carry).
+
 - **Role**: Top unlockable AI (`1,200 CR`). Combines **supervised Machine Learning (`T+3` flood forecasting)**, **exact combinatorial multi-agent coordination (Hungarian Algorithm)**, and **counterfactual infrastructure advisory**.
 - **Step-by-Step Execution in `plan_turn(state)`**:
   1. **ML `T+3` Flood Risk Forecast**: Extracts the `176 × 13` feature matrix for the current grid and runs `FloodRiskPredictor.predict_t3_water(grid)` to generate the full `11 × 16` `risk_heatmap_t3` (water depth `3` turns into the future, clamped to `[0.0, 1.2]` to preserve flood velocity above `100%`).
@@ -217,6 +236,7 @@ class BaseAI(ABC):
        $$U_{i,j} = \frac{\text{pickable} \cdot m_{\text{vuln}} \cdot m_{\text{imminent,ML}} \cdot \left(1.2 + \frac{3.2}{\max(0.75,\; \text{TTF}_{\text{ML}})}\right)}{0.55 + 0.65 \cdot \tau}$$
        where $m_{\text{vuln}} = 1.40$ for clinics, and $m_{\text{imminent,ML}} = 2.4$ if $\hat{w}_{t+3} \ge 0.85$, $1.55$ if $\hat{w}_{t+3} \ge 0.663$ (`0.78 × 0.85`), else $1.0$.
   6. **Global Optimal Assignment via Hungarian Algorithm**:
+     - **Intuition**: Suppose Boat #1 is great at reaching Clinic A (`score 90`) and okay at House B (`score 60`), while Boat #2 is great at Clinic A (`score 85`) but terrible at House B (`score 10`). If each boat acts independently, both pile onto Clinic A and House B is abandoned. The **Hungarian Algorithm** inspects the whole score table simultaneously and discovers the team-optimal pairing—sending Boat #2 to Clinic A (`85`) and Boat #1 to House B (`60`, total `145`)—saving *both* groups without duplication.
      Solves the maximum-weight bipartite matching problem in polynomial time $O(N^3)$ via `scipy.optimize.linear_sum_assignment(-util)`:
      $$\pi^* = \arg\max_{\pi} \sum_{i=1}^{|B_{\text{free}}|} U_{i,\pi(i)}$$
      Guarantees **zero duplicate boat dispatches** across distinct targets while globally maximizing total expected lives saved per turn across the entire fleet.
@@ -237,6 +257,9 @@ All gameplay scenarios and ML training trajectories are driven by clean JSON con
 | **3** | **Bonabéri / Wouri Estuary** | Wouri High Tide + Extreme Storm | `20` | `>= 75%` | `0.068` | `0.115` (`t=12`) | `4` / `2` | `30` (`3` clinics, `12` vuln) |
 
 ### 5.2 Synthetic Trajectory Generation & Data Distribution
+
+> **Intuition**: To teach an AI how Douala floods *3 turns in advance*—and how human actions change that future—we let the simulator play out dozens of full storm "rehearsals" across all three districts while randomly clearing drains and building sandbag dikes along the way. At every turn, we take a snapshot of the city today (`X`), fast-forward 3 turns to see what actually happened (`y`), and record thousands of `(today -> 3 turns later)` training flashcards.
+
 Because no public high-resolution street-level minute-by-minute flood-depth telemetry exists for Makepe, Ndogpassi, and Bonabéri during a live jam, `FloodRiskPredictor.train_and_cache()` generates a **domain-grounded synthetic hydrological dataset** directly from `FloodGrid`:
 
 - **Sampling Protocol**:
@@ -256,6 +279,9 @@ Because no public high-resolution street-level minute-by-minute flood-depth tele
   - **Intervention Presence in Dataset**: `713` clogged-drain tile-steps (`1.53%`), `565` cleared-drain tile-steps (`1.22%`), `108` active sandbag-dike tile-steps (`0.23%`).
 
 ### 5.3 The 13 Spatial-Hydrological Features & Empirical Importances
+
+> **Intuition**: Knowing a street's current water depth alone is not enough to predict whether it will drown in 3 turns. You also need to know whether it sits in a low bowl (`elevation`), whether it sits near the rising Wouri waterfront (`dist_shore`, `tide_now`, `tide_t2`), whether water is pooling right next door ready to spill over (`nb_mean_water`, `nb_max_water`), and whether local or neighboring drains are blocked, cleared, or walled off (`is_clogged`, `is_clear`, `near_clogged`, `near_clear`, `has_dike`). These 13 numbers give the ML model full local spatial awareness for every tile.
+
 Each tile `(x, y)` at turn `t` is represented by a `float32` vector of **13 domain-engineered features** (`extract_grid_features` in `wouri_shield/ai/ml_coordinator.py`). Below are all 13 features alongside their **actual measured Gini feature importances** from the trained Random Forest:
 
 | # | Feature Name | Formula / Definition | Range | Measured Importance | Hydrological Role |
@@ -275,6 +301,9 @@ Each tile `(x, y)` at turn `t` is represented by a `float32` vector of **13 doma
 | 13 | `has_dike` | `1.0` if `tile.dike_turns > 0` else `0.0` | `{0, 1}` | **`< 0.0001`** | Sandbag barrier flag (see Section 9 sparsity analysis) |
 
 ### 5.4 Hyperparameters, Validation Error & Runtime Latency
+
+> **Intuition**: A **Random Forest** works like a committee of **28 independent hydrological experts** (decision trees). Each tree learns its own set of simple `if/then` thresholds from a slightly different subset of past storms (e.g., *"if water > 45% AND near a clogged drain AND close to the shoreline -> expect 89% in 3 turns"*). At prediction time, all 28 trees vote on each tile and we average their answers—canceling out individual noise and smoothly capturing nonlinear interactions between rain, drains, elevation, and tide in under 7 milliseconds.
+
 - **Algorithm**: `sklearn.ensemble.RandomForestRegressor`
 - **Hyperparameters**:
   - `n_estimators = 28` — Balanced ensemble size avoiding variance while ensuring fast real-time CPU inference.
@@ -298,6 +327,7 @@ Each tile `(x, y)` at turn `t` is represented by a `float32` vector of **13 doma
 Tier 2 does not merely move boats—it acts as a **transparent decision-support co-pilot** for the human player:
 
 1. **Counterfactual ML Field Action Tip (`_compute_field_tip`)**:
+   - **Intuition**: Before the human player spends an Action Point, Tier 2 runs a **rapid "what-if" mental rehearsal**. It imagines unclogging each red drain one by one—and placing sandbags on the 3 most endangered occupied tiles—then asks the trained Random Forest: *"In 3 turns, how much total danger to residents disappears under each option?"* It then recommends the single action that shrinks predicted population risk the most.
    - Defines an occupied population-weighted risk objective over the current ML `T+3` risk map:
      $$R_{\text{pop}}(\hat{W}) = \sum_{t \in \text{occupied}} \hat{W}[t] \cdot \text{residents}(t) \cdot \begin{cases} 1.8 & \text{if } t \text{ is a vulnerable clinic} \\ 1.0 & \text{otherwise} \end{cases}$$
    - Simulates counterfactual candidate interventions on cloned grids:
@@ -327,6 +357,9 @@ A subtle domain detail that proved crucial during AI engineering is the **exact 
 ## 8. Quantitative Evaluation & Behavioral Analysis
 
 ### Experimental Protocol (`wouri_shield/eval/benchmark.py`)
+
+> **Intuition**: To prove fairly that each AI tier truly outperforms the previous one—without cherry-picking one lucky game—we run an automated **blind tournament** across 12 brand-new storm weather sequences never seen during ML training, on all 3 Douala maps, with identical boats and zero human help. Every model faces the exact same storms so differences in survival rate come purely from AI quality.
+
 - **Command**: `python -m wouri_shield.eval.benchmark`
 - **Setup**: **12 weather seeds** (`1000, 1017, ..., 1187`, completely disjoint from ML training seeds `100..105`) × **3 Douala districts** = **36 full autonomous episodes per model** (`144` total episodes).
 - **Controlled Conditions**: Fleet of `2` rescue boats (`capacity = 4`, `4 MP/turn`), strict water-only navigation (`>= 18%`), lethal threshold `>= 85%`, **zero human field actions** (`use_ai_field_tip=False`) to isolate pure navigation, forecasting, and fleet coordination performance.
