@@ -5,6 +5,18 @@
 - **Repository**: [https://github.com/mende237/Gradient-Ascent](https://github.com/mende237/Gradient-Ascent)
 - **Team**: **Gradient Ascent** — Dimitri Tchaheu Tchaheu & Ngongbi Laison Chiabi
 
+![Wouri Shield Live Gameplay — Ndogpassi Tier 2 Predictive ML](docs/screenshots/03_gameplay_ml.png)
+
+---
+
+## Screenshots
+
+| Main Menu (Douala & Wouri Bridge) | District Select (3 Live 16×11 Maps) |
+| :---: | :---: |
+| ![Main Menu](docs/screenshots/01_menu.png) | ![District Select](docs/screenshots/02_districts.png) |
+| **AI Lab Shop (Tier 0 → Tier 1 → Tier 2)** | **In-Game AI vs. Baseline Benchmark** |
+| ![AI Lab Shop](docs/screenshots/04_ai_lab.png) | ![AI Benchmark](docs/screenshots/05_eval.png) |
+
 ---
 
 ## Setup and Controls
@@ -61,7 +73,7 @@ flowchart LR
     UI["ui/ + i18n.py\n(Pygame 5-screen HUD, 60 FPS WaterFX, Audio)"]
     CORE["core/\n(FloodGrid 16x11, GameState, Entities)"]
     AI["ai/\n(Greedy BFS, Risk A*, RandomForest T+3 + Hungarian MA)"]
-    EVAL["eval/ + tests/\n(Multi-seed Benchmark & 13 unittest checks)"]
+    EVAL["eval/ + tests/\n(Multi-seed Benchmark & 14 unittest checks)"]
 
     CFG --> UI
     CFG --> CORE
@@ -88,7 +100,7 @@ flowchart LR
 - `wouri_shield/ui/assets.py` & `audio.py` — Cached SVG/PNG asset loader and CC0 music/rain/SFX audio manager.
 - `wouri_shield/i18n.py` — Complete live bilingual (**EN / FR**) localization dictionary.
 - `wouri_shield/eval/benchmark.py` — Headless multi-seed autonomous evaluation comparing all 4 AI models across all 3 Douala maps.
-- `tests/test_core.py` & `tests/test_ui_smoke.py` — 13 automated `unittest` checks covering flood physics, water-only navigation, lethal threshold, ML predictor accuracy, and all UI screens.
+- `tests/test_core.py` & `tests/test_ui_smoke.py` — 14 automated `unittest` checks covering flood physics, water-only navigation, lethal threshold, ML predictor accuracy, Demo Mode, and all UI screens.
 - `tools/build_*.py` — Reproducible scripts generating the 21 SVG tiles/icons, 4× supersampled PNG Shelter & boat badges, custom casualty SFX, and the architecture diagram.
 
 ---
@@ -123,6 +135,8 @@ Instead of fixed `if-else` rules, **AI progression is a core gameplay mechanic**
 - **Metrics**: Average resident survival rate (`%`), per-district survival (`%`), mission win rate (`%` meeting district target), and average Resilience Credits earned.
 
 ### Quantitative Results (`ML Predictor R² = 0.9978`)
+
+![Autonomous AI Benchmark Comparison](docs/screenshots/benchmark_chart.png)
 
 | Model | Avg Survival % | Lvl 1 (Makepe) | Lvl 2 (Ndogpassi) | Lvl 3 (Bonabéri) | Win Rate % | Avg Credits |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
